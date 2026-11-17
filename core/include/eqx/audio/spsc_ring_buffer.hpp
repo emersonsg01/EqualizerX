@@ -28,6 +28,11 @@ public:
         return writePos_.load(std::memory_order_acquire) - readPos_.load(std::memory_order_relaxed);
     }
 
+    // Monotonic count of samples ever written (lets the consumer see producer activity).
+    [[nodiscard]] std::size_t totalWritten() const noexcept {
+        return writePos_.load(std::memory_order_acquire);
+    }
+
     [[nodiscard]] std::size_t availableToWrite() const noexcept {
         return buffer_.size() -
                (writePos_.load(std::memory_order_relaxed) - readPos_.load(std::memory_order_acquire));

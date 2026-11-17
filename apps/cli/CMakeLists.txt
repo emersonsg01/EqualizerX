@@ -4,3 +4,6 @@ add_executable(eqxctl
     service_launcher.hpp)
 target_link_libraries(eqxctl PRIVATE eqx::ipc eqx::common)
 eqx_configure_target(eqxctl)
+eqx_add_windows_resources(eqxctl "EqualizerX command-line control")
+
+install(TARGETS eqxctl RUNTIME DESTINATION "${EQX_INSTALL_BINDIR}")

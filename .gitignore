@@ -13,3 +13,9 @@ CMakeUserPresets.json
 # OS
 .DS_Store
 Thumbs.db
+
+# Installers
+dist/
+
+# Tool logs
+aqtinstall.log

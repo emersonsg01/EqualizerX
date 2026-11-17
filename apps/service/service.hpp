@@ -35,7 +35,7 @@ public:
 
 private:
     std::string commandStatus();
-    std::string commandDevices();
+    std::string commandDevices(bool json);
     std::string commandRoute(const std::vector<std::string_view>& args);
     std::string commandSet(const std::vector<std::string_view>& args);
     std::string commandGet(const std::vector<std::string_view>& args);

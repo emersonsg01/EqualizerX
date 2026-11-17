@@ -3,6 +3,7 @@ cmake_minimum_required(VERSION 3.24)
 project(EqualizerX
     VERSION 0.1.0
     DESCRIPTION "EqualizerX - professional audio equalization and routing by Tesseract Studio"
+    HOMEPAGE_URL "https://tesseract.studio/equalizerx"
     LANGUAGES CXX)
 
 set(EQX_COMPANY "Tesseract Studio")
@@ -25,8 +26,26 @@ option(EQX_BUILD_UI "Build the Qt desktop application (requires Qt 6.5+)" ON)
 
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 include(CompilerWarnings)
+include(GNUInstallDirs)
 
 find_package(Threads REQUIRED)
+
+if(EQX_BUILD_UI)
+    find_package(Qt6 6.5 QUIET COMPONENTS Quick QuickControls2 Network Widgets)
+    if(NOT Qt6_FOUND)
+        message(WARNING
+            "Qt 6.5+ nao encontrado: a interface EqualizerX nao sera compilada. "
+            "Defina CMAKE_PREFIX_PATH para a instalacao do Qt (ex.: C:/Qt/6.8.3/msvc2022_64).")
+    endif()
+endif()
+
+# Where executables are installed. On macOS the service and CLI live inside the
+# app bundle, next to the UI, so the UI can start the service.
+if(APPLE AND Qt6_FOUND)
+    set(EQX_INSTALL_BINDIR "EqualizerX.app/Contents/MacOS")
+else()
+    set(EQX_INSTALL_BINDIR "${CMAKE_INSTALL_BINDIR}")
+endif()
 
 add_subdirectory(common)
 add_subdirectory(ipc)
@@ -35,19 +54,13 @@ add_subdirectory(effects)
 add_subdirectory(backends)
 add_subdirectory(apps/service)
 add_subdirectory(apps/cli)
-
-if(EQX_BUILD_UI)
-    find_package(Qt6 6.5 QUIET COMPONENTS Quick QuickControls2 Network)
-    if(Qt6_FOUND)
-        add_subdirectory(apps/desktop)
-    else()
-        message(WARNING
-            "Qt 6.5+ nao encontrado: a interface EqualizerX nao sera compilada. "
-            "Defina CMAKE_PREFIX_PATH para a instalacao do Qt (ex.: C:/Qt/6.8.3/msvc2022_64).")
-    endif()
+if(Qt6_FOUND)
+    add_subdirectory(apps/desktop)
 endif()
 
 if(EQX_BUILD_TESTS)
     enable_testing()
     add_subdirectory(tests)
 endif()
+
+include(Packaging)

@@ -9,6 +9,11 @@
 #include <format>
 #include <thread>
 
+#ifdef _WIN32
+#include <windows.h>
+#include <timeapi.h>
+#endif
+
 namespace eqx::backends {
 
 void NullDeviceControl::setConnected(const std::string& deviceId, bool connected) {
@@ -84,6 +89,15 @@ public:
 
 private:
     void run() {
+#ifdef _WIN32
+        // 1 ms timer resolution while streaming, like real audio apps; the default
+        // ~15.6 ms granularity would make these virtual devices far jitterier than
+        // real hardware.
+        timeBeginPeriod(1);
+        struct TimerPeriodGuard {
+            ~TimerPeriodGuard() { timeEndPeriod(1); }
+        } guard;
+#endif
         using clock = std::chrono::steady_clock;
         auto next = clock::now();
         const auto period = std::chrono::microseconds(10000);

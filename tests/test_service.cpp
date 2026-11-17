@@ -107,6 +107,30 @@ TEST(ServiceCommands, SetGetAndParams) {
     EXPECT_NE(params.find("surround.enabled = 0"), std::string::npos);
 }
 
+TEST(ServiceCommands, JsonVariantsForTheDesktopUi) {
+    Service service = makeService();
+
+    const std::string devices = service.handleCommand("DEVICES JSON");
+    EXPECT_TRUE(startsWith(devices, "OK {\"devices\":[{\"index\":0,\"direction\":\"render\","
+                                    "\"name\":\"Null Output A\",\"default\":true"))
+        << devices;
+
+    EXPECT_EQ(service.handleCommand("ROUTE STATUS JSON").rfind("OK {\"active\":false", 0), 0u);
+    ASSERT_TRUE(startsWith(service.handleCommand("ROUTE START tone:440 0"), "OK"));
+    std::this_thread::sleep_for(100ms);
+    const std::string route = service.handleCommand("ROUTE STATUS JSON");
+    EXPECT_TRUE(startsWith(route, "OK {\"active\":true,\"source\":\"tone:440\"")) << route;
+    EXPECT_NE(route.find("\"name\":\"Null Output A\",\"running\":true"), std::string::npos) << route;
+
+    const std::string params = service.handleCommand("PARAMS 0 JSON");
+    EXPECT_TRUE(startsWith(params, "OK {\"params\":[{\"path\":\"eq.enabled\",\"value\":1"))
+        << params;
+    EXPECT_NE(params.find("{\"path\":\"eq.band1.gain\",\"value\":0,\"min\":-24,\"max\":24,"
+                          "\"unit\":\"dB\"}"),
+              std::string::npos)
+        << params;
+}
+
 TEST(ServiceEndToEnd, ClientControlsServiceOverIpc) {
     Service service = makeService();
     ASSERT_EQ(service.start(), StartResult::Ok);

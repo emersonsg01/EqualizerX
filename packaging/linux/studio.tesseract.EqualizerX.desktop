@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=EqualizerX
+GenericName=Audio Equalizer
+GenericName[pt_BR]=Equalizador de áudio
+Comment=Professional equalization, effects and multi-output audio routing
+Comment[pt_BR]=Equalização, efeitos e roteamento de áudio para várias saídas
+Exec=EqualizerX
+Icon=studio.tesseract.EqualizerX
+Terminal=false
+Categories=AudioVideo;Audio;Mixer;
+Keywords=equalizer;eq;audio;sound;surround;bass;
+StartupWMClass=EqualizerX

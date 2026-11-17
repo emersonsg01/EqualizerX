@@ -41,6 +41,7 @@ public:
         std::uint64_t frames = 0;
         std::uint64_t underruns = 0;
         std::uint64_t overruns = 0;
+        double bufferMs = 0.0; // adaptive capture->render buffering (device sources)
         std::vector<float> peakDb;
         bool running = false;
         std::string error;
@@ -51,6 +52,8 @@ public:
         std::string source;
         bool sourceConnected = true;
         std::string sourceError;
+        std::uint64_t sourceFrames = 0;  // captured so far (device sources)
+        std::vector<float> sourcePeakDb; // input level before any processing
         std::vector<OutputStatus> outputs;
     };
 

@@ -19,7 +19,9 @@ using backends::DeviceInfo;
 using backends::Direction;
 
 constexpr float kToneAmplitude = 0.25f;        // -12 dBFS
-constexpr double kTargetLatencySeconds = 0.02; // jitter margin between capture and render
+constexpr double kTargetLatencySeconds = 0.005; // initial jitter margin, and adaptive step
+constexpr double kMaxLatencySeconds = 0.05;     // adaptive margin never exceeds this
+constexpr std::uint64_t kJitterWindowCallbacks = 10; // ~100 ms at 10 ms periods
 constexpr double kRingSeconds = 0.5;
 
 std::string toLower(std::string_view text) {
@@ -56,9 +58,17 @@ struct AudioEngine::Output {
     SpscRingBuffer ring;
     std::vector<float> readScratch;
     int sourceChannels = 0;
-    std::size_t targetFill = 0; // samples buffered before playback (re)starts
-    std::size_t highWater = 0;  // above this, drop the excess (clock drift)
-    bool primed = false;        // render thread only
+    // Samples buffered before playback (re)starts. Grows by fillStep (up to maxFill)
+    // when underruns show the system needs more margin. Written by the render thread.
+    std::atomic<std::size_t> targetFill{0};
+    std::size_t fillStep = 0;
+    std::size_t maxFill = 0;
+    // Render thread only:
+    std::size_t lastSeenWritten = 0;
+    std::uint64_t callbackCount = 0;
+    std::uint64_t underrunCallback = 0;
+    bool growthPending = false;
+    bool primed = false;
 
     double tonePhase = 0.0; // render thread only
 
@@ -77,6 +87,8 @@ struct AudioEngine::Route {
     std::unique_ptr<backends::AudioStream> capture;
     backends::StreamFormat captureFormat;
     std::vector<float> captureScratch;
+    LevelMeter sourceMeter;                     // capture thread writes, status reads
+    std::atomic<std::uint64_t> captureFrames{0};
     bool sourceDisconnected = false;
     std::string sourceError;
 
@@ -296,18 +308,35 @@ void AudioEngine::renderOutput(Output& o, const Source& source, dsp::AudioBlock&
         const std::size_t needed = frames * srcCh;
         std::size_t available = o.ring.availableToRead();
 
-        if (!o.primed && available >= o.targetFill)
+        // Adaptive latency: after an underrun, if the source delivers again shortly,
+        // the dropout was jitter and the margin grows one step. If it only comes back
+        // much later (a paused player feeding a loopback), it was a pause: no growth.
+        ++o.callbackCount;
+        const std::size_t written = o.ring.totalWritten();
+        if (written != o.lastSeenWritten) {
+            o.lastSeenWritten = written;
+            if (o.growthPending && o.callbackCount - o.underrunCallback <= kJitterWindowCallbacks)
+                o.targetFill.store(std::min(o.targetFill.load(std::memory_order_relaxed) + o.fillStep,
+                                            o.maxFill),
+                                   std::memory_order_relaxed);
+            o.growthPending = false;
+        }
+
+        const std::size_t targetFill = o.targetFill.load(std::memory_order_relaxed);
+        if (!o.primed && available >= targetFill)
             o.primed = true;
 
         if (!o.primed || available < needed) {
             if (o.primed) {
                 o.underruns.fetch_add(1, std::memory_order_relaxed);
                 o.primed = false;
+                o.growthPending = true;
+                o.underrunCallback = o.callbackCount;
             }
             block.clear();
         } else {
-            if (available > o.highWater) {
-                std::size_t excess = available - o.targetFill;
+            if (available > targetFill * 2) { // clock drift: trim back to the target
+                std::size_t excess = available - targetFill;
                 excess -= excess % srcCh;
                 o.ring.skip(excess);
             }
@@ -341,6 +370,9 @@ void AudioEngine::distributeCapture(Route& route, const dsp::AudioBlock& block) 
     for (int i = 0; i < frames; ++i)
         for (int c = 0; c < channels; ++c)
             route.captureScratch[static_cast<std::size_t>(i * channels + c)] = block.channel(c)[i];
+
+    route.sourceMeter.process(block);
+    route.captureFrames.fetch_add(static_cast<std::uint64_t>(frames), std::memory_order_relaxed);
 
     for (auto& output : route.outputs) {
         if (output->ring.availableToWrite() >= samples)
@@ -421,6 +453,7 @@ bool AudioEngine::startRoute(const std::string& sourceSpec, const std::vector<st
         route->captureFormat = route->capture->format();
         route->captureScratch.resize(static_cast<std::size_t>(route->captureFormat.bufferFrames) *
                                      static_cast<std::size_t>(route->captureFormat.channels));
+        route->sourceMeter.prepare(route->captureFormat.sampleRate, route->captureFormat.channels);
     }
 
     // --- Open outputs and prepare their chains.
@@ -450,11 +483,14 @@ bool AudioEngine::startRoute(const std::string& sourceSpec, const std::vector<st
             output->sourceChannels = route->captureFormat.channels;
             output->ring.reset(static_cast<std::size_t>(fmt.sampleRate * kRingSeconds) * srcCh);
             output->readScratch.resize(static_cast<std::size_t>(fmt.bufferFrames) * srcCh);
-            const auto latencyFrames = static_cast<std::size_t>(fmt.sampleRate * kTargetLatencySeconds);
-            output->targetFill = (latencyFrames + static_cast<std::size_t>(fmt.bufferFrames) +
-                                  static_cast<std::size_t>(route->captureFormat.bufferFrames)) *
-                                 srcCh;
-            output->highWater = output->targetFill * 3;
+            // Enough for one callback of the larger side plus a jitter margin; anything
+            // more is pure added latency (audible as echo against the source device).
+            const auto marginFrames = static_cast<std::size_t>(fmt.sampleRate * kTargetLatencySeconds);
+            const auto largestBlock = static_cast<std::size_t>(
+                std::max(fmt.bufferFrames, route->captureFormat.bufferFrames));
+            output->targetFill = (marginFrames + largestBlock) * srcCh;
+            output->fillStep = marginFrames * srcCh;
+            output->maxFill = (static_cast<std::size_t>(fmt.sampleRate * kMaxLatencySeconds) + largestBlock) * srcCh;
         }
 
         output->chain->prepare({fmt.sampleRate, std::max(fmt.bufferFrames, 1), fmt.channels});
@@ -500,6 +536,11 @@ AudioEngine::RouteStatus AudioEngine::routeStatus() {
     status.source = route_->source.description;
     status.sourceConnected = !route_->sourceDisconnected;
     status.sourceError = route_->sourceError;
+    if (route_->capture) {
+        status.sourceFrames = route_->captureFrames.load();
+        for (int c = 0; c < route_->sourceMeter.channels(); ++c)
+            status.sourcePeakDb.push_back(route_->sourceMeter.peakDb(c));
+    }
     for (const auto& o : route_->outputs) {
         OutputStatus s;
         s.deviceId = o->device.id;
@@ -509,6 +550,9 @@ AudioEngine::RouteStatus AudioEngine::routeStatus() {
         s.frames = o->frames.load();
         s.underruns = o->underruns.load();
         s.overruns = o->overruns.load();
+        if (o->sourceChannels > 0 && o->format.sampleRate > 0)
+            s.bufferMs = 1000.0 * static_cast<double>(o->targetFill.load()) /
+                         (o->sourceChannels * o->format.sampleRate);
         s.running = o->stream->isRunning();
         s.error = o->disconnected ? o->lastError : o->stream->lastError();
         const auto& meter = o->chain->meter();

@@ -7,129 +7,206 @@ import EqualizerX
 ApplicationWindow {
     id: window
 
-    readonly property color graphite: "#0b0f17"
-    readonly property color panel: "#121826"
-    readonly property color cyan: "#22d3ee"
-    readonly property color electric: "#3b82f6"
-    readonly property color violet: "#8b5cf6"
-    readonly property color muted: "#64748b"
+    property int initialPage: 0
+    property bool startMini: false
+    property bool startHidden: false   // --background: tray only
 
-    width: 960
-    height: 600
-    minimumWidth: 640
-    minimumHeight: 420
-    visible: true
+    // Device whose chain the Equalizer / Effects pages edit (device id).
+    property string selectedDevice: ""
+
+    readonly property var renderDevices: service.devices.filter(d => d.direction === "render")
+    readonly property var captureDevices: service.devices.filter(d => d.direction === "capture")
+    readonly property var selectedDeviceInfo: service.devices.find(d => d.id === selectedDevice)
+
+    readonly property var pages: [
+        { title: qsTr("Painel"), glyph: "◈" },
+        { title: qsTr("Dispositivos"), glyph: "▤" },
+        { title: qsTr("Roteamento"), glyph: "⇶" },
+        { title: qsTr("Equalizador"), glyph: "≋" },
+        { title: qsTr("Efeitos"), glyph: "✦" },
+        { title: qsTr("Tesseract Player"), glyph: "▶" },
+        { title: qsTr("Diagnóstico"), glyph: "⌁" },
+        { title: qsTr("Configurações"), glyph: "⚙" }
+    ]
+
+    width: 1320
+    height: 820
+    minimumWidth: 1000
+    minimumHeight: 640
+    visible: !startHidden
     title: "EqualizerX"
-    color: graphite
+    color: Theme.bg
 
     Material.theme: Material.Dark
-    Material.accent: cyan
-    Material.primary: electric
+    Material.accent: Theme.cyan
+    Material.primary: Theme.electric
+    Material.background: Theme.panel
+    Material.foreground: Theme.text
 
-    ServiceClient {
-        id: service
+    ServiceClient { id: service }
+
+    // Pick the default output once devices are known; load its parameters.
+    Connections {
+        target: service
+        function onDevicesChanged() {
+            if (window.selectedDevice === "" || !window.selectedDeviceInfo) {
+                const def = window.renderDevices.find(d => d.default) || window.renderDevices[0]
+                if (def)
+                    window.selectedDevice = def.id
+            }
+        }
+        function onConnectedChanged() {
+            if (service.connected && window.selectedDevice !== "")
+                service.loadParams(window.selectedDevice)
+        }
+    }
+    onSelectedDeviceChanged: if (selectedDevice !== "") service.loadParams(selectedDevice)
+
+    // Closing the window keeps EqualizerX in the tray; audio is never interrupted.
+    onClosing: (close) => {
+        if (App.trayAvailable) {
+            close.accepted = false
+            window.hide()
+            if (!hiddenNoticeShown) {
+                hiddenNoticeShown = true
+                App.notify("EqualizerX", qsTr("Continua rodando na bandeja. O áudio não foi interrompido."))
+            }
+        }
+    }
+    property bool hiddenNoticeShown: false
+
+    Connections {
+        target: App
+        function onShowRequested() { window.show(); window.raise(); window.requestActivate() }
+        function onMiniRequested() { mini.visible = !mini.visible }
+        function onQuitRequested(stopService) {
+            if (stopService)
+                service.shutdownService()
+            Qt.callLater(Qt.quit)
+        }
     }
 
-    ColumnLayout {
-        anchors.centerIn: parent
-        spacing: 28
+    RowLayout {
+        anchors.fill: parent
+        spacing: 0
+
+        Sidebar {
+            Layout.fillHeight: true
+            service: service
+            pages: window.pages
+            currentIndex: stack.currentIndex
+            onNavigate: (index) => stack.currentIndex = index
+            onToggleMini: mini.visible = !mini.visible
+        }
 
         ColumnLayout {
-            Layout.alignment: Qt.AlignHCenter
-            spacing: 4
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            spacing: 0
 
-            Label {
-                Layout.alignment: Qt.AlignHCenter
-                text: "EqualizerX"
-                color: window.cyan
-                font.pixelSize: 52
-                font.weight: Font.DemiBold
-                font.letterSpacing: 2
-            }
-            Label {
-                Layout.alignment: Qt.AlignHCenter
-                text: "by Tesseract Studio"
-                color: window.violet
-                font.pixelSize: 16
-                font.letterSpacing: 4
-            }
-        }
-
-        Rectangle {
-            Layout.alignment: Qt.AlignHCenter
-            Layout.preferredWidth: 440
-            Layout.preferredHeight: 150
-            radius: 16
-            color: window.panel
-            border.width: 1
-            border.color: service.connected ? window.cyan : "#1e293b"
-
-            Behavior on border.color { ColorAnimation { duration: 250 } }
-
-            ColumnLayout {
-                anchors.fill: parent
-                anchors.margins: 22
-                spacing: 8
+            // Header: page title + device being edited
+            Rectangle {
+                Layout.fillWidth: true
+                implicitHeight: 68
+                color: "transparent"
 
                 RowLayout {
-                    spacing: 10
+                    anchors.fill: parent
+                    anchors.leftMargin: 28
+                    anchors.rightMargin: 24
+                    spacing: 14
+
+                    Label {
+                        text: window.pages[stack.currentIndex].title
+                        color: Theme.text
+                        font.pixelSize: 24
+                        font.weight: Font.DemiBold
+                    }
+                    Item { Layout.fillWidth: true }
+
+                    Label {
+                        visible: stack.currentIndex === 3 || stack.currentIndex === 4
+                        text: qsTr("Editando")
+                        color: Theme.textMuted
+                        font.pixelSize: 12
+                    }
+                    ComboBox {
+                        visible: stack.currentIndex === 3 || stack.currentIndex === 4
+                        Layout.preferredWidth: 340
+                        model: window.renderDevices
+                        textRole: "name"
+                        valueRole: "id"
+                        currentIndex: window.renderDevices.findIndex(d => d.id === window.selectedDevice)
+                        onActivated: window.selectedDevice = currentValue
+                    }
 
                     Rectangle {
-                        width: 12
-                        height: 12
-                        radius: 6
-                        color: service.connected ? window.cyan : "#ef4444"
+                        implicitWidth: routeChip.implicitWidth + 24
+                        implicitHeight: 30
+                        radius: 15
+                        color: service.routeActive ? Qt.rgba(0.13, 0.83, 0.93, 0.12) : Theme.panel
+                        border.color: service.routeActive ? Theme.cyan : Theme.border
+                        Label {
+                            id: routeChip
+                            anchors.centerIn: parent
+                            text: service.routeActive ? "● " + qsTr("Rota ativa") + " · " + service.route.outputs.length + qsTr(" saída(s)")
+                                                      : "○ " + qsTr("Sem rota")
+                            color: service.routeActive ? Theme.cyan : Theme.textMuted
+                            font.pixelSize: 12
+                        }
+                        MouseArea {
+                            anchors.fill: parent
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: stack.currentIndex = 2
+                        }
                     }
-                    Label {
-                        text: service.connected ? qsTr("Serviço de áudio conectado")
-                                                : qsTr("Serviço de áudio não encontrado")
-                        font.pixelSize: 18
-                        color: "#e2e8f0"
-                    }
-                }
-                Label {
-                    visible: service.connected
-                    text: service.serviceVersion
-                    color: window.muted
-                }
-                Label {
-                    visible: service.connected
-                    text: service.status
-                    color: window.muted
-                    font.family: "monospace"
-                }
-                Label {
-                    visible: service.lastError.length > 0
-                    text: service.lastError
-                    color: "#f87171"
-                    wrapMode: Text.Wrap
-                    Layout.fillWidth: true
                 }
             }
-        }
 
-        RowLayout {
-            Layout.alignment: Qt.AlignHCenter
-            spacing: 12
+            StackLayout {
+                id: stack
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                currentIndex: Math.max(0, Math.min(window.initialPage, window.pages.length - 1))
 
-            Button {
-                text: qsTr("Iniciar serviço")
-                enabled: !service.connected
-                highlighted: true
-                onClicked: service.startService()
+                DashboardPage {
+                    service: service
+                    onOpenPage: (index) => stack.currentIndex = index
+                }
+                DevicesPage {
+                    service: service
+                    selectedDevice: window.selectedDevice
+                    onEditDevice: (id) => { window.selectedDevice = id; stack.currentIndex = 3 }
+                }
+                RoutingPage {
+                    service: service
+                    renderDevices: window.renderDevices
+                    captureDevices: window.captureDevices
+                }
+                EqualizerPage {
+                    service: service
+                    device: window.selectedDevice
+                }
+                EffectsPage {
+                    service: service
+                    device: window.selectedDevice
+                }
+                PlayerPage {}
+                DiagnosticsPage { service: service }
+                SettingsPage { service: service }
             }
-            Button {
-                text: qsTr("Encerrar serviço")
-                enabled: service.connected
-                flat: true
-                onClicked: service.shutdownService()
-            }
-        }
-
-        Label {
-            Layout.alignment: Qt.AlignHCenter
-            text: qsTr("Fase 01 · Fundação")
-            color: "#334155"
         }
     }
+
+    MiniWindow {
+        id: mini
+        objectName: "miniWindow"
+        service: service
+        device: window.selectedDevice
+        deviceName: window.selectedDeviceInfo ? window.selectedDeviceInfo.name : ""
+        visible: window.startMini
+        onOpenMain: { window.show(); window.raise(); window.requestActivate() }
+    }
+
+    SplashOverlay { anchors.fill: parent; visible: !window.startHidden }
 }

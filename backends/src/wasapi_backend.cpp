@@ -29,7 +29,7 @@ namespace {
 
 using Microsoft::WRL::ComPtr;
 
-constexpr REFERENCE_TIME kBufferDuration = 200000; // 20 ms in 100 ns units
+constexpr REFERENCE_TIME kBufferDuration = 100000; // 10 ms (shared-mode default period) in 100 ns units
 
 struct ComScope {
     HRESULT hr;

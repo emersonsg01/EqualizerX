@@ -32,13 +32,16 @@ Os nomes de comandos não diferenciam maiúsculas de minúsculas.
 | `DEVICES` | `OK <n> \|\| <índice> \| render\|capture \| <nome> [(padrao)] \| <canais>ch \| <taxa> Hz \| <id> ...` |
 | `ROUTE START <fonte> <disp[,disp...]>` | `OK route started: ...` |
 | `ROUTE STOP` | `OK route stopped` |
-| `ROUTE STATUS` | `IDLE` ou `ACTIVE source=<fonte> [(desconectada: <erro>)] \|\| <saída> \| running\|desconectado \| <taxa> Hz <n>ch \| frames= underruns= overruns= \| peak=<dB por canal> dB [\| erro: ...] ...` |
+| `ROUTE STATUS` | `IDLE` ou `ACTIVE source=<fonte> [\| frames=<capturados> peak=<dB>] [(desconectada: <erro>)] \|\| <saída> \| running\|desconectado \| <taxa> Hz <n>ch \| frames= underruns= overruns= [buffer=<ms>] \| peak=<dB por canal> dB [\| erro: ...] ...` |
 | `SET <disp\|all> <efeito.parametro> <valor>` | `OK` |
 | `GET <disp> <efeito.parametro>` | `OK <valor>` |
 | `PARAMS [disp]` | `OK <n> \|\| <caminho> = <valor> [<min> .. <max>] <unidade> ...` |
 | `SHUTDOWN` | `OK shutting down` (o serviço encerra logo em seguida) |
 | `HELP` | lista de comandos |
 | outro | `ERROR unknown command: <verbo>` |
+
+A interface usa variantes em JSON, com uma linha por resposta: `DEVICES JSON`, `ROUTE STATUS JSON`
+e `PARAMS <disp> JSON`. Elas respondem `OK {...}`.
 
 Qualquer falha responde `ERROR <mensagem>`. Uma linha com mais de 64 KiB recebe
 `ERROR line too long` e a conexão é fechada.
@@ -56,6 +59,14 @@ processamento. Regras de validação:
 - tocar o loopback de um dispositivo nele mesmo é bloqueado (realimentação);
 - saídas repetidas são rejeitadas;
 - fonte e saídas precisam ter a mesma taxa de amostragem até a Fase 04 (ASRC).
+
+### Latência e diagnóstico
+- O `buffer` de cada saída é a margem entre captura e reprodução. Ela começa em ~5 ms além de
+  um bloco de áudio (cerca de 25 ms no WASAPI) e cresce 5 ms por vez, até 50 ms, só se houver
+  falhas enquanto a fonte continua entregando áudio. Pausas da fonte não aumentam a latência.
+- Os valores `frames` e `peak` da fonte mostram o que está sendo capturado. `peak=-120` com
+  `frames` crescendo indica que o dispositivo capturado está em silêncio. Por exemplo, no
+  loopback de uma saída em que nada está tocando, o Windows deixa de entregar áudio.
 
 ### Caminhos de parâmetros
 O formato é `<efeito>.<parametro>`, e `<efeito>.enabled` liga ou desliga o efeito. Os efeitos são

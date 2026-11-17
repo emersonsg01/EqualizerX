@@ -4,6 +4,9 @@
 
 #include <QCoreApplication>
 #include <QDir>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QProcess>
 #include <QStandardPaths>
 
@@ -23,53 +26,178 @@ QString serviceExecutablePath() {
     return QDir(QCoreApplication::applicationDirPath()).filePath(exe);
 }
 
+bool isOk(const QString& response) { return response.startsWith(QStringLiteral("OK")); }
+
 } // namespace
 
 ServiceClient::ServiceClient(QObject* parent) : QObject(parent) {
-    connect(&socket_, &QLocalSocket::connected, this, [this] {
-        setLastError({});
-        emit connectedChanged();
-        send("VERSION");
-        send("STATUS");
-    });
-    connect(&socket_, &QLocalSocket::disconnected, this, [this] {
-        pending_.clear();
-        buffer_.clear();
-        setStatus({});
-        emit connectedChanged();
-    });
+    connect(&socket_, &QLocalSocket::connected, this, &ServiceClient::onConnected);
+    connect(&socket_, &QLocalSocket::disconnected, this, &ServiceClient::onDisconnected);
     connect(&socket_, &QLocalSocket::readyRead, this, &ServiceClient::onReadyRead);
+    connect(&socket_, &QLocalSocket::errorOccurred, this, [this](QLocalSocket::LocalSocketError e) {
+        // First launch of the UI: bring the background service up automatically.
+        if ((e == QLocalSocket::ServerNotFoundError || e == QLocalSocket::ConnectionRefusedError) &&
+            !autoStartTried_) {
+            autoStartTried_ = true;
+            startService();
+        }
+    });
 
-    pollTimer_.setInterval(1000);
-    connect(&pollTimer_, &QTimer::timeout, this, &ServiceClient::refresh);
-    pollTimer_.start();
+    statusTimer_.setInterval(1000);
+    connect(&statusTimer_, &QTimer::timeout, this, &ServiceClient::tick);
+    statusTimer_.start();
 
-    refresh();
+    meterTimer_.setInterval(80);
+    connect(&meterTimer_, &QTimer::timeout, this, &ServiceClient::pollRoute);
+
+    tick();
 }
 
-void ServiceClient::refresh() {
+QString ServiceClient::paramKey(const QString& path) {
+    QString key = path;
+    return key.replace(QLatin1Char('.'), QLatin1Char('_'));
+}
+
+QString ServiceClient::logFilePath() const {
+    return QDir::toNativeSeparators(
+        QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation) +
+        QStringLiteral("/logs/service.log"));
+}
+
+void ServiceClient::tick() {
     switch (socket_.state()) {
     case QLocalSocket::ConnectedState:
-        if (pending_.isEmpty())
-            send("STATUS");
+        send("STATUS", [this](const QString& r) {
+            // RUNNING uptime_s=12 clients=1 backend=wasapi route=idle
+            for (const QString& part : r.split(QLatin1Char(' '))) {
+                if (part.startsWith(QStringLiteral("backend=")))
+                    backend_ = part.mid(8);
+                else if (part.startsWith(QStringLiteral("uptime_s=")))
+                    uptimeSeconds_ = part.mid(9).toInt();
+            }
+            emit statusChanged();
+        });
         break;
     case QLocalSocket::UnconnectedState:
         socket_.connectToServer(endpointName());
         break;
     default:
-        break; // connecting / closing: wait for the next tick
+        break;
     }
+}
+
+void ServiceClient::onConnected() {
+    setLastError({});
+    emit connectedChanged();
+    meterTimer_.start();
+    send("VERSION", [this](const QString& r) {
+        serviceVersion_ = r;
+        emit serviceVersionChanged();
+    });
+    refreshDevices();
+    tick();
+}
+
+void ServiceClient::onDisconnected() {
+    pending_.clear();
+    buffer_.clear();
+    routePollInFlight_ = false;
+    meterTimer_.stop();
+    route_.clear();
+    emit routeChanged();
+    emit connectedChanged();
+}
+
+void ServiceClient::refreshDevices() {
+    send("DEVICES JSON", [this](const QString& r) {
+        if (!isOk(r))
+            return setLastError(r);
+        const auto doc = QJsonDocument::fromJson(jsonPayload(r));
+        devices_ = doc.object().value(QStringLiteral("devices")).toArray().toVariantList();
+        emit devicesChanged();
+    });
+}
+
+void ServiceClient::pollRoute() {
+    if (routePollInFlight_ || !connected())
+        return;
+    routePollInFlight_ = true;
+    send("ROUTE STATUS JSON", [this](const QString& r) {
+        routePollInFlight_ = false;
+        if (!isOk(r))
+            return;
+        route_ = QJsonDocument::fromJson(jsonPayload(r)).object().toVariantMap();
+        emit routeChanged();
+    });
+}
+
+void ServiceClient::startRoute(const QString& source, const QStringList& outputs) {
+    if (outputs.isEmpty()) {
+        emit routeCommandFinished(false, tr("Escolha pelo menos uma saída."));
+        return;
+    }
+    const QByteArray line =
+        QStringLiteral("ROUTE START %1 %2").arg(source, outputs.join(QLatin1Char(','))).toUtf8();
+    send(line, [this](const QString& r) {
+        const bool ok = isOk(r);
+        emit routeCommandFinished(ok, ok ? QString() : r.mid(6));
+        pollRoute();
+    });
+}
+
+void ServiceClient::stopRoute() {
+    send("ROUTE STOP", [this](const QString& r) {
+        emit routeCommandFinished(isOk(r), isOk(r) ? QString() : r);
+        pollRoute();
+    });
+}
+
+void ServiceClient::loadParams(const QString& device) {
+    if (device.isEmpty())
+        return;
+    send(QStringLiteral("PARAMS %1 JSON").arg(device).toUtf8(), [this, device](const QString& r) {
+        if (!isOk(r))
+            return setLastError(r);
+        const auto params =
+            QJsonDocument::fromJson(jsonPayload(r)).object().value(QStringLiteral("params")).toArray();
+        for (const auto& item : params) {
+            const auto p = item.toObject();
+            params_.insert(paramKey(p.value(QStringLiteral("path")).toString()),
+                           p.value(QStringLiteral("value")).toDouble());
+        }
+        paramsDevice_ = device;
+        emit paramsLoaded();
+    });
+}
+
+void ServiceClient::setParam(const QString& device, const QString& path, double value) {
+    if (device == paramsDevice_) {
+        params_.insert(paramKey(path), value);
+        emit paramChanged(path);
+    }
+    send(QStringLiteral("SET %1 %2 %3").arg(device, path, QString::number(value, 'g', 6)).toUtf8(),
+         [this](const QString& r) {
+             if (!isOk(r))
+                 setLastError(r);
+         });
+}
+
+void ServiceClient::command(const QString& line, const QJSValue& callback) {
+    QJSValue cb = callback;
+    send(line.toUtf8(), [cb](const QString& r) mutable {
+        if (cb.isCallable())
+            cb.call({QJSValue(r)});
+    });
 }
 
 void ServiceClient::startService() {
     const QString program = serviceExecutablePath();
-    const QString logDir =
-        QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation) + "/logs";
-    QDir().mkpath(logDir);
+    const QString logFile = logFilePath();
+    QDir().mkpath(QFileInfo(logFile).absolutePath());
 
     QProcess process;
     process.setProgram(program);
-    process.setArguments({QStringLiteral("--log-file"), logDir + "/service.log"});
+    process.setArguments({QStringLiteral("--log-file"), logFile});
 #ifdef Q_OS_WIN
     process.setCreateProcessArgumentsModifier([](QProcess::CreateProcessArguments* args) {
         constexpr unsigned long kCreateNewConsole = 0x00000010; // CREATE_NEW_CONSOLE
@@ -78,9 +206,9 @@ void ServiceClient::startService() {
     });
 #endif
     if (!process.startDetached())
-        setLastError(tr("Nao foi possivel iniciar %1").arg(QDir::toNativeSeparators(program)));
+        setLastError(tr("Não foi possível iniciar %1").arg(QDir::toNativeSeparators(program)));
     else
-        QTimer::singleShot(300, this, &ServiceClient::refresh);
+        QTimer::singleShot(400, this, &ServiceClient::tick);
 }
 
 void ServiceClient::shutdownService() {
@@ -88,8 +216,10 @@ void ServiceClient::shutdownService() {
         send("SHUTDOWN");
 }
 
-void ServiceClient::send(const QByteArray& command) {
-    pending_.enqueue(command);
+void ServiceClient::send(const QByteArray& command, Callback callback) {
+    if (!connected())
+        return;
+    pending_.enqueue({command, std::move(callback)});
     socket_.write(command + '\n');
     socket_.flush();
 }
@@ -102,31 +232,16 @@ void ServiceClient::onReadyRead() {
         buffer_.remove(0, newline + 1);
         if (line.endsWith('\r'))
             line.chop(1);
-        const QByteArray command = pending_.isEmpty() ? QByteArray() : pending_.dequeue();
-        handleResponse(command, QString::fromUtf8(line));
+        if (pending_.isEmpty())
+            continue;
+        Pending p = pending_.dequeue();
+        if (p.callback)
+            p.callback(QString::fromUtf8(line));
     }
 }
 
-void ServiceClient::handleResponse(const QByteArray& command, const QString& response) {
-    if (response.startsWith(QStringLiteral("ERROR"))) {
-        setLastError(response);
-        return;
-    }
-    if (command == "VERSION") {
-        if (serviceVersion_ != response) {
-            serviceVersion_ = response;
-            emit serviceVersionChanged();
-        }
-    } else if (command == "STATUS") {
-        setStatus(response);
-    }
-}
-
-void ServiceClient::setStatus(const QString& status) {
-    if (status_ != status) {
-        status_ = status;
-        emit statusChanged();
-    }
+QByteArray ServiceClient::jsonPayload(const QString& response) {
+    return response.mid(3).toUtf8(); // strip "OK "
 }
 
 void ServiceClient::setLastError(const QString& error) {

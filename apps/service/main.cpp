@@ -58,8 +58,16 @@ int main(int argc, char** argv) {
         } else if (arg == "--endpoint" && i + 1 < argc) {
             endpoint = argv[++i];
         } else if (arg == "--log-file" && i + 1 < argc) {
-            if (!log::setFile(argv[++i]))
-                log::warn("Nao foi possivel abrir o arquivo de log {}", argv[i]);
+            // The file may be briefly locked (antivirus, an exiting instance): retry.
+            const char* path = argv[++i];
+            bool opened = false;
+            for (int attempt = 0; attempt < 10 && !opened; ++attempt) {
+                opened = log::setFile(path);
+                if (!opened)
+                    std::this_thread::sleep_for(std::chrono::milliseconds(200));
+            }
+            if (!opened)
+                log::warn("Nao foi possivel abrir o arquivo de log {}", path);
         } else {
             log::error("Argumento desconhecido: {}", arg);
             printUsage();

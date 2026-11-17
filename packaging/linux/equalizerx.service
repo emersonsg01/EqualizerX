@@ -1,0 +1,14 @@
+# systemd user unit for the EqualizerX audio service (spec section 13).
+# Enable with: systemctl --user enable --now equalizerx
+[Unit]
+Description=EqualizerX audio service (Tesseract Studio)
+After=pipewire.service
+
+[Service]
+Type=simple
+ExecStart=/opt/equalizerx/bin/EqualizerXService
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=default.target

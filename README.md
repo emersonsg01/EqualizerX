@@ -27,7 +27,7 @@ eqxctl (CLI)        ──IPC──▶
 | `effects/` | EQ de 16 bandas, Bass Boost, Intensificador de Graves e de Agudos, Loudness, Surround, Crossover ([detalhes](documentation/effects.md)) |
 | `backends/` | WASAPI (Windows) e backend nulo para testes |
 | `apps/service/` | `EqualizerXService`, processo em segundo plano |
-| `apps/desktop/` | `EqualizerX`, interface Qt 6 / QML |
+| `apps/desktop/` | `EqualizerX`, interface Qt 6 / QML: telas, bandeja, janela flutuante e animação de abertura |
 | `apps/cli/` | `eqxctl`, cliente de linha de comando |
 | `tests/` | Testes GoogleTest (unitários e integração) |
 | `documentation/` | Arquitetura e protocolo IPC |
@@ -59,8 +59,51 @@ Linux / macOS: use os presets `linux-debug` / `macos-debug`.
 
 Os executáveis ficam em `build/<preset>/bin/`.
 
+## Instaladores
+
+| Plataforma | Pacote | Como gerar |
+|---|---|---|
+| Windows 10/11 x64 | `EqualizerX-<versão>-windows-x64-setup.exe` (Inno Setup) | `packaging\windows\build-installer.ps1 -QtDir F:\Qt\6.8.3\msvc2022_64` → `dist\` |
+| Linux x86_64 | AppImage, `.deb` e `.tar.gz` | GitHub Actions → *Release packages* |
+| macOS 13.3+ | `.dmg` | GitHub Actions → *Release packages* |
+| Android, Android TV, Fire TV, webOS | Controle remoto e Tesseract Player | Planejado: [documentation/mobile-tv-plan.md](documentation/mobile-tv-plan.md) |
+
+O instalador do Windows:
+
+- instala para o usuário atual (sem administrador) ou para todos os usuários;
+- cria atalhos e, opcionalmente, inicia o EqualizerX com o Windows na bandeja;
+- leva o runtime do Qt e do MSVC junto, sem dependências externas;
+- na desinstalação, encerra o serviço e remove tudo.
+
+Ainda não é assinado digitalmente, então o Windows SmartScreen pode alertar. A assinatura exige um
+certificado de código.
+
+> No Linux e no macOS, os pacotes instalam a interface, mas o áudio real depende dos backends
+> PipeWire e Core Audio (Fase 03). Até lá, eles usam o backend nulo.
+
 ## Usando
 
+### Interface
+Abra `build\windows-debug\bin\EqualizerX.exe`. Ela inicia o serviço de áudio sozinha se for
+preciso e mostra uma animação de abertura com o tesseract. As telas são:
+
+- **Painel:** estado do serviço, rota ativa e medidores de cada saída.
+- **Dispositivos:** entradas e saídas, com a opção de escolher qual equalizar.
+- **Roteamento:** escolhe uma fonte (loopback, microfone ou tom de teste) e várias saídas.
+- **Equalizador:** curva de resposta, 16 bandas, presets e ajuste paramétrico por banda.
+- **Efeitos:** Bass Boost, intensificadores de graves e agudos, Loudness, Surround e volume.
+- **Diagnóstico:** console com os mesmos comandos do `eqxctl`.
+
+Fechar a janela deixa o EqualizerX na **bandeja do sistema**, e o áudio continua tocando. Pelo
+menu da bandeja dá para abrir a **janela flutuante** (volume, mudo, graves e surround) ou sair.
+
+Para compilar a interface, informe o Qt na configuração:
+
+```bat
+cmake --preset windows-debug -DCMAKE_PREFIX_PATH=F:/Qt/6.8.3/msvc2022_64
+```
+
+### Linha de comando
 Os executáveis ficam em `build\windows-debug\bin`. Para chamar o `eqxctl` de qualquer pasta no
 PowerShell, coloque essa pasta no PATH da sessão:
 
