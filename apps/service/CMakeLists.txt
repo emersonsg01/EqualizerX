@@ -1,0 +1,11 @@
+# Service logic as a library so tests can drive it without spawning a process.
+add_library(eqx_service_core STATIC
+    service.cpp
+    service.hpp)
+target_include_directories(eqx_service_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
+target_link_libraries(eqx_service_core PUBLIC eqx::ipc eqx::common)
+eqx_configure_target(eqx_service_core)
+
+add_executable(EqualizerXService main.cpp)
+target_link_libraries(EqualizerXService PRIVATE eqx_service_core)
+eqx_configure_target(EqualizerXService)
