@@ -1,0 +1,347 @@
+#include "signal_utils.hpp"
+
+#include "eqx/audio/audio_engine.hpp"
+#include "eqx/audio/device_chain.hpp"
+#include "eqx/audio/level_meter.hpp"
+#include "eqx/audio/spsc_ring_buffer.hpp"
+#include "eqx/effects/equalizer.hpp"
+
+#include <gtest/gtest.h>
+
+#include <chrono>
+#include <thread>
+
+using namespace std::chrono_literals;
+using namespace eqx;
+using namespace eqx::test;
+
+// ----------------------------------------------------------------- Ring buffer
+
+TEST(SpscRingBuffer, WrapsAroundAndPreservesOrder) {
+    audio::SpscRingBuffer ring;
+    ring.reset(8);
+    ASSERT_EQ(ring.capacity(), 8u);
+
+    float out[8];
+    for (int round = 0; round < 5; ++round) {
+        const float in[5] = {1.0f * round, 2, 3, 4, 5};
+        ASSERT_EQ(ring.write(in, 5), 5u);
+        ASSERT_EQ(ring.read(out, 5), 5u);
+        for (int i = 0; i < 5; ++i)
+            ASSERT_EQ(out[i], in[i]);
+    }
+}
+
+TEST(SpscRingBuffer, WriteStopsWhenFull) {
+    audio::SpscRingBuffer ring;
+    ring.reset(4);
+    const float in[6] = {1, 2, 3, 4, 5, 6};
+    EXPECT_EQ(ring.write(in, 6), 4u);
+    EXPECT_EQ(ring.availableToWrite(), 0u);
+    EXPECT_EQ(ring.skip(2), 2u);
+    EXPECT_EQ(ring.availableToRead(), 2u);
+}
+
+TEST(SpscRingBuffer, ConcurrentProducerConsumerKeepsEverySample) {
+    audio::SpscRingBuffer ring;
+    ring.reset(1024);
+    constexpr int kTotal = 200000;
+
+    std::thread producer([&] {
+        float next = 0.0f;
+        while (next < kTotal) {
+            float chunk[64];
+            int n = 0;
+            while (n < 64 && next + static_cast<float>(n) < kTotal) {
+                chunk[n] = next + static_cast<float>(n);
+                ++n;
+            }
+            const auto written = ring.write(chunk, static_cast<std::size_t>(n));
+            next += static_cast<float>(written);
+        }
+    });
+
+    float expected = 0.0f;
+    bool ordered = true;
+    while (expected < kTotal) {
+        float chunk[100];
+        const auto n = ring.read(chunk, 100);
+        for (std::size_t i = 0; i < n; ++i) {
+            ordered = ordered && chunk[i] == expected;
+            expected += 1.0f;
+        }
+    }
+    producer.join();
+    EXPECT_TRUE(ordered);
+}
+
+// ---------------------------------------------------------------------- Meter
+
+TEST(LevelMeter, ReportsPeakAndFallsBack) {
+    audio::LevelMeter meter;
+    meter.prepare(kSampleRate, 2);
+    auto loud = makeSine(1000.0, 0.5f, 0.1);
+    meter.process(loud.block());
+    EXPECT_NEAR(meter.peakDb(0), -6.02f, 0.05f);
+
+    dsp::AudioBuffer silence(2, 48000); // 1 s -> falls 20 dB
+    meter.process(silence.block());
+    EXPECT_NEAR(meter.peakDb(1), -26.0f, 0.5f);
+}
+
+// ------------------------------------------------------------------ Equalizer
+
+TEST(Equalizer, FlatIsTransparent) {
+    effects::Equalizer eq;
+    eq.prepare(testSpec());
+    for (double f : {30.0, 250.0, 1000.0, 8000.0, 16000.0})
+        EXPECT_NEAR(measureGainDb(eq, f), 0.0, 0.01) << f;
+}
+
+TEST(Equalizer, HasSixteenBandsWithFivePlusPreampParameters) {
+    effects::Equalizer eq;
+    EXPECT_EQ(eq.parameters().size(), 1u + 16u * 5u);
+    ASSERT_NE(eq.findParameter("band16.gain"), nullptr);
+    EXPECT_NEAR(effects::Equalizer::defaultFrequency(0), 25.0f, 0.01f);
+    EXPECT_NEAR(effects::Equalizer::defaultFrequency(15), 18000.0f, 1.0f);
+}
+
+TEST(Equalizer, BandGainAppliesAtItsFrequency) {
+    effects::Equalizer eq;
+    eq.band(8).frequency.set(1000.0f);
+    eq.band(8).gain.set(9.0f);
+    eq.prepare(testSpec());
+
+    EXPECT_NEAR(measureGainDb(eq, 1000.0), 9.0, 0.3);
+    EXPECT_NEAR(eq.magnitudeDbAt(1000.0), 9.0, 0.3);
+    EXPECT_NEAR(measureGainDb(eq, 30.0), 0.0, 0.1);
+}
+
+TEST(Equalizer, PreampAndFilterTypes) {
+    effects::Equalizer eq;
+    eq.preamp.set(-6.0f);
+    eq.band(0).type.set(static_cast<float>(effects::Equalizer::FilterType::HighPass));
+    eq.band(0).frequency.set(200.0f);
+    eq.prepare(testSpec());
+
+    EXPECT_NEAR(measureGainDb(eq, 2000.0), -6.0, 0.1);
+    EXPECT_LT(measureGainDb(eq, 40.0), -30.0);
+}
+
+TEST(Equalizer, DisabledBandIsIgnored) {
+    effects::Equalizer eq;
+    eq.band(8).frequency.set(1000.0f);
+    eq.band(8).gain.set(12.0f);
+    eq.band(8).enabled.set(0.0f);
+    eq.prepare(testSpec());
+    EXPECT_NEAR(measureGainDb(eq, 1000.0), 0.0, 0.01);
+}
+
+// --------------------------------------------------------------- Device chain
+
+TEST(DeviceChain, DefaultChainIsTransparent) {
+    audio::DeviceChain chain;
+    chain.prepare(testSpec());
+    auto buffer = makeSine(1000.0, 0.5f);
+    const auto original = makeSine(1000.0, 0.5f);
+    chain.process(buffer.block());
+    for (int i = 0; i < buffer.numSamples(); i += 101)
+        ASSERT_NEAR(buffer.channel(0)[i], original.channel(0)[i], 1e-5f);
+}
+
+TEST(DeviceChain, ParametersAreAddressableByPath) {
+    audio::DeviceChain chain;
+    std::string error;
+
+    EXPECT_TRUE(chain.setParameter("eq.band3.gain", 4.5f, error));
+    EXPECT_FLOAT_EQ(*chain.getParameter("eq.band3.gain"), 4.5f);
+
+    EXPECT_FLOAT_EQ(*chain.getParameter("bass_boost.enabled"), 0.0f);
+    EXPECT_TRUE(chain.setParameter("bass_boost.enabled", 1.0f, error));
+    EXPECT_FALSE(chain.bassBoost.isBypassed());
+
+    EXPECT_FALSE(chain.setParameter("nope.gain", 1.0f, error));
+    EXPECT_FALSE(chain.setParameter("eq.band99.gain", 1.0f, error));
+    EXPECT_FALSE(chain.setParameter("eq", 1.0f, error));
+    EXPECT_FALSE(error.empty());
+}
+
+TEST(DeviceChain, MuteSilencesOutput) {
+    audio::DeviceChain chain;
+    std::string error;
+    ASSERT_TRUE(chain.setParameter("output.mute", 1.0f, error));
+    chain.prepare(testSpec());
+    auto buffer = makeSine(1000.0, 0.5f);
+    chain.process(buffer.block());
+    const auto t = tail(buffer);
+    EXPECT_LT(rms(t.data, t.n), 1e-6);
+}
+
+// --------------------------------------------------------------------- Engine
+
+namespace {
+
+// Waits until every output has rendered at least `frames` frames.
+bool waitForFrames(audio::AudioEngine& engine, std::uint64_t frames) {
+    const auto deadline = std::chrono::steady_clock::now() + 3s;
+    while (std::chrono::steady_clock::now() < deadline) {
+        const auto status = engine.routeStatus();
+        bool done = status.active && !status.outputs.empty();
+        for (const auto& o : status.outputs)
+            done = done && o.frames >= frames;
+        if (done)
+            return true;
+        std::this_thread::sleep_for(20ms);
+    }
+    return false;
+}
+
+} // namespace
+
+TEST(AudioEngine, ListsBackendDevices) {
+    audio::AudioEngine engine(backends::createNullBackend());
+    EXPECT_EQ(engine.backendName(), "null");
+    EXPECT_EQ(engine.devices().size(), 4u);
+}
+
+TEST(AudioEngine, PlaysToneOnSeveralOutputsWithIndependentProcessing) {
+    audio::AudioEngine engine(backends::createNullBackend());
+    std::string error;
+    ASSERT_TRUE(engine.setParameter("Output B", "output.gain", -20.0f, error)) << error;
+    ASSERT_TRUE(engine.startRoute("tone:1000", {"default", "null:render:1"}, error)) << error;
+    ASSERT_TRUE(waitForFrames(engine, 24000));
+
+    const auto status = engine.routeStatus();
+    ASSERT_EQ(status.outputs.size(), 2u);
+    EXPECT_NEAR(status.outputs[0].peakDb[0], -12.0f, 0.5f); // tone at -12 dBFS
+    EXPECT_NEAR(status.outputs[1].peakDb[0], -32.0f, 0.5f); // same tone, -20 dB on this device only
+    engine.stopRoute();
+    EXPECT_FALSE(engine.routeStatus().active);
+}
+
+TEST(AudioEngine, RoutesCaptureToOutputsWithoutDropouts) {
+    audio::AudioEngine engine(backends::createNullBackend());
+    std::string error;
+    ASSERT_TRUE(engine.startRoute("capture:default", {"0", "1"}, error)) << error;
+    ASSERT_TRUE(waitForFrames(engine, 48000)); // 1 s
+
+    for (const auto& o : engine.routeStatus().outputs) {
+        EXPECT_NEAR(o.peakDb[0], -6.0f, 0.5f) << o.deviceName; // capture sine at -6 dBFS
+        EXPECT_EQ(o.underruns, 0u) << o.deviceName;
+        EXPECT_EQ(o.overruns, 0u) << o.deviceName;
+    }
+}
+
+TEST(AudioEngine, ParameterChangesApplyWhileRunning) {
+    audio::AudioEngine engine(backends::createNullBackend());
+    std::string error;
+    ASSERT_TRUE(engine.startRoute("tone:1000", {"0"}, error)) << error;
+    ASSERT_TRUE(waitForFrames(engine, 4800));
+
+    ASSERT_TRUE(engine.setParameter("0", "output.mute", 1.0f, error)) << error;
+    std::this_thread::sleep_for(1500ms); // meter falls 20 dB/s from -12 dBFS
+    EXPECT_LT(engine.routeStatus().outputs[0].peakDb[0], -35.0f);
+}
+
+TEST(AudioEngine, RejectsFeedbackLoop) {
+    audio::AudioEngine engine(backends::createNullBackend());
+    std::string error;
+    EXPECT_FALSE(engine.startRoute("loopback:null:render:0", {"null:render:0"}, error));
+    EXPECT_NE(error.find("realimentacao"), std::string::npos) << error;
+    EXPECT_FALSE(engine.routeStatus().active);
+}
+
+TEST(AudioEngine, RejectsSampleRateMismatchForDeviceSources) {
+    audio::AudioEngine engine(backends::createNullBackend());
+    std::string error;
+    EXPECT_FALSE(engine.startRoute("capture:default", {"null:render:2"}, error));
+    EXPECT_NE(error.find("taxas diferentes"), std::string::npos) << error;
+
+    // A generated tone adapts to each output's rate.
+    EXPECT_TRUE(engine.startRoute("tone:440", {"null:render:2"}, error)) << error;
+}
+
+namespace {
+
+template <class Predicate>
+bool waitUntil(Predicate predicate, std::chrono::milliseconds timeout = 3000ms) {
+    const auto deadline = std::chrono::steady_clock::now() + timeout;
+    while (std::chrono::steady_clock::now() < deadline) {
+        if (predicate())
+            return true;
+        std::this_thread::sleep_for(20ms);
+    }
+    return false;
+}
+
+} // namespace
+
+TEST(AudioEngineRecovery, UnpluggedOutputDoesNotStopTheOthersAndComesBack) {
+    auto control = std::make_shared<backends::NullDeviceControl>();
+    audio::AudioEngine engine(backends::createNullBackend(control));
+    std::string error;
+    ASSERT_TRUE(engine.setParameter("1", "eq.band9.gain", 5.0f, error)) << error;
+    ASSERT_TRUE(engine.startRoute("tone:1000", {"0", "1"}, error)) << error;
+    ASSERT_TRUE(waitForFrames(engine, 4800));
+
+    control->setConnected("null:render:1", false);
+    ASSERT_TRUE(waitUntil([&] { return !engine.routeStatus().outputs[1].running; }));
+
+    auto status = engine.routeStatus();
+    EXPECT_TRUE(status.outputs[0].running);
+    EXPECT_FALSE(status.outputs[1].error.empty());
+
+    // Output A keeps playing while B is gone.
+    const auto framesA = status.outputs[0].frames;
+    std::this_thread::sleep_for(300ms);
+    EXPECT_GT(engine.routeStatus().outputs[0].frames, framesA + 4800);
+
+    // Re-plug: B is reopened with the settings it had.
+    control->setConnected("null:render:1", true);
+    ASSERT_TRUE(waitUntil([&] { return engine.routeStatus().outputs[1].running; }));
+    const auto framesB = engine.routeStatus().outputs[1].frames;
+    std::this_thread::sleep_for(300ms);
+    status = engine.routeStatus();
+    EXPECT_GT(status.outputs[1].frames, framesB + 4800);
+    EXPECT_TRUE(status.outputs[1].error.empty());
+    EXPECT_FLOAT_EQ(*engine.getParameter("1", "eq.band9.gain", error), 5.0f);
+}
+
+TEST(AudioEngineRecovery, UnpluggedSourceKeepsOutputsAliveAndResumes) {
+    auto control = std::make_shared<backends::NullDeviceControl>();
+    audio::AudioEngine engine(backends::createNullBackend(control));
+    std::string error;
+    ASSERT_TRUE(engine.startRoute("capture:default", {"0"}, error)) << error;
+    ASSERT_TRUE(waitForFrames(engine, 9600));
+
+    control->setConnected("null:capture:0", false);
+    ASSERT_TRUE(waitUntil([&] { return !engine.routeStatus().sourceConnected; }));
+    EXPECT_TRUE(engine.routeStatus().outputs[0].running);
+    // Without input the output plays silence: meter falls well below the -6 dBFS signal.
+    ASSERT_TRUE(waitUntil([&] { return engine.routeStatus().outputs[0].peakDb[0] < -20.0f; }));
+
+    control->setConnected("null:capture:0", true);
+    ASSERT_TRUE(waitUntil([&] { return engine.routeStatus().sourceConnected; }));
+    ASSERT_TRUE(waitUntil([&] { return engine.routeStatus().outputs[0].peakDb[0] > -7.0f; }));
+}
+
+TEST(AudioEngineRecovery, DeviceMissingAtStartIsReported) {
+    auto control = std::make_shared<backends::NullDeviceControl>();
+    control->setConnected("null:render:1", false);
+    audio::AudioEngine engine(backends::createNullBackend(control));
+    std::string error;
+    EXPECT_FALSE(engine.startRoute("tone:440", {"null:render:1"}, error));
+    EXPECT_FALSE(error.empty());
+}
+
+TEST(AudioEngine, RejectsInvalidRequests) {
+    audio::AudioEngine engine(backends::createNullBackend());
+    std::string error;
+    EXPECT_FALSE(engine.startRoute("tone:5", {"0"}, error));
+    EXPECT_FALSE(engine.startRoute("radio:1", {"0"}, error));
+    EXPECT_FALSE(engine.startRoute("tone:440", {}, error));
+    EXPECT_FALSE(engine.startRoute("tone:440", {"0", "null:render:0"}, error)); // duplicate
+    EXPECT_FALSE(engine.startRoute("tone:440", {"3"}, error)); // index 3 is a capture device
+    EXPECT_FALSE(engine.startRoute("tone:440", {"Null"}, error)); // ambiguous name
+    EXPECT_FALSE(engine.routeStatus().active);
+}

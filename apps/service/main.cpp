@@ -24,6 +24,7 @@ void printUsage() {
     std::printf("Uso: EqualizerXService [opcoes]\n"
                 "  --endpoint <nome>   Nome do endpoint IPC (padrao: %s)\n"
                 "  --log-file <arq>    Grava o log tambem neste arquivo\n"
+                "  --null-audio        Usa dispositivos virtuais de teste (sem audio real)\n"
                 "  --verbose           Log detalhado (debug)\n"
                 "  --version           Mostra a versao\n"
                 "  --help              Mostra esta ajuda\n",
@@ -36,6 +37,7 @@ int main(int argc, char** argv) {
     using namespace eqx;
 
     std::string endpoint(ipc::kServiceEndpoint);
+    bool nullAudio = false;
 
     for (int i = 1; i < argc; ++i) {
         const std::string_view arg = argv[i];
@@ -51,6 +53,8 @@ int main(int argc, char** argv) {
         }
         if (arg == "--verbose") {
             log::setLevel(log::Level::Debug);
+        } else if (arg == "--null-audio") {
+            nullAudio = true;
         } else if (arg == "--endpoint" && i + 1 < argc) {
             endpoint = argv[++i];
         } else if (arg == "--log-file" && i + 1 < argc) {
@@ -69,7 +73,7 @@ int main(int argc, char** argv) {
     std::signal(SIGBREAK, onSignal);
 #endif
 
-    service::Service svc(endpoint);
+    service::Service svc(endpoint, nullAudio ? backends::createNullBackend() : nullptr);
     switch (svc.start()) {
     case ipc::StartResult::Ok:
         break;
@@ -81,8 +85,8 @@ int main(int argc, char** argv) {
         return 1;
     }
 
-    log::info("{} Service {} iniciado ({}) - endpoint {}", version::kProductName, version::kVersion,
-              version::kCompanyName, endpoint);
+    log::info("{} Service {} iniciado ({}) - endpoint {}, audio {}", version::kProductName,
+              version::kVersion, version::kCompanyName, endpoint, svc.engine().backendName());
 
     while (!g_stopRequested.load() && !svc.shutdownRequested())
         std::this_thread::sleep_for(std::chrono::milliseconds(100));

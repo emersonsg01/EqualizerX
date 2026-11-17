@@ -32,6 +32,7 @@ add_subdirectory(common)
 add_subdirectory(ipc)
 add_subdirectory(core)
 add_subdirectory(effects)
+add_subdirectory(backends)
 add_subdirectory(apps/service)
 add_subdirectory(apps/cli)
 

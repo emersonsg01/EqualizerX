@@ -18,7 +18,8 @@ add_executable(eqx_tests
     test_service.cpp
     test_dsp.cpp
     test_effects.cpp
-    test_crossover.cpp)
+    test_crossover.cpp
+    test_engine.cpp)
 target_link_libraries(eqx_tests PRIVATE
     eqx_service_core eqx::effects eqx::dsp eqx::ipc eqx::common GTest::gtest_main)
 eqx_configure_target(eqx_tests)

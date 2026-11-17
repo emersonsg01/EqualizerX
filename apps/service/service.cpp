@@ -5,17 +5,28 @@
 
 #include <algorithm>
 #include <cctype>
+#include <charconv>
 #include <format>
 
 namespace eqx::service {
 namespace {
 
-std::string_view trim(std::string_view text) {
-    while (!text.empty() && std::isspace(static_cast<unsigned char>(text.front())))
-        text.remove_prefix(1);
-    while (!text.empty() && std::isspace(static_cast<unsigned char>(text.back())))
-        text.remove_suffix(1);
-    return text;
+// Separates entries of multi-item responses (eqxctl prints them on new lines).
+constexpr std::string_view kEntrySeparator = " || ";
+
+std::vector<std::string_view> tokenize(std::string_view line) {
+    std::vector<std::string_view> tokens;
+    std::size_t i = 0;
+    while (i < line.size()) {
+        while (i < line.size() && std::isspace(static_cast<unsigned char>(line[i])))
+            ++i;
+        const std::size_t start = i;
+        while (i < line.size() && !std::isspace(static_cast<unsigned char>(line[i])))
+            ++i;
+        if (i > start)
+            tokens.push_back(line.substr(start, i - start));
+    }
+    return tokens;
 }
 
 std::string toUpper(std::string_view text) {
@@ -25,10 +36,37 @@ std::string toUpper(std::string_view text) {
     return result;
 }
 
+std::optional<float> parseFloat(std::string_view text) {
+    float value = 0.0f;
+    const auto [ptr, ec] = std::from_chars(text.data(), text.data() + text.size(), value);
+    if (ec != std::errc() || ptr != text.data() + text.size())
+        return std::nullopt;
+    return value;
+}
+
+std::vector<std::string> splitCommas(std::string_view text) {
+    std::vector<std::string> parts;
+    std::size_t start = 0;
+    while (start <= text.size()) {
+        const auto comma = text.find(',', start);
+        const auto part = text.substr(start, comma == std::string_view::npos ? std::string_view::npos
+                                                                               : comma - start);
+        if (!part.empty())
+            parts.emplace_back(part);
+        if (comma == std::string_view::npos)
+            break;
+        start = comma + 1;
+    }
+    return parts;
+}
+
+std::string error(std::string_view message) { return "ERROR " + std::string(message); }
+
 } // namespace
 
-Service::Service(std::string endpointName)
+Service::Service(std::string endpointName, std::unique_ptr<backends::AudioBackend> backend)
     : startedAt_(std::chrono::steady_clock::now()),
+      engine_(backend ? std::move(backend) : backends::createSystemBackend()),
       server_(std::move(endpointName), [this](std::string_view line) { return handleCommand(line); }) {}
 
 ipc::StartResult Service::start() {
@@ -37,37 +75,140 @@ ipc::StartResult Service::start() {
     return server_.start();
 }
 
-void Service::stop() { server_.stop(); }
+void Service::stop() {
+    server_.stop();
+    engine_.stopRoute();
+}
 
 std::string Service::handleCommand(std::string_view line) {
-    const std::string_view trimmed = trim(line);
-    const std::string_view verb = trimmed.substr(0, trimmed.find(' '));
-    const std::string command = toUpper(verb);
+    const auto tokens = tokenize(line);
+    if (tokens.empty())
+        return error("empty command");
+
+    const std::string command = toUpper(tokens.front());
+    const std::vector<std::string_view> args(tokens.begin() + 1, tokens.end());
 
     if (command == "PING")
         return "PONG";
-
     if (command == "VERSION")
         return std::format("{} {} ({})", version::kProductName, version::kVersion,
                            version::kCompanyName);
-
-    if (command == "STATUS") {
-        const auto uptime = std::chrono::duration_cast<std::chrono::seconds>(
-            std::chrono::steady_clock::now() - startedAt_);
-        return std::format("RUNNING uptime_s={} clients={}", uptime.count(),
-                           server_.clientCount());
-    }
-
+    if (command == "STATUS")
+        return commandStatus();
+    if (command == "DEVICES")
+        return commandDevices();
+    if (command == "ROUTE")
+        return commandRoute(args);
+    if (command == "SET")
+        return commandSet(args);
+    if (command == "GET")
+        return commandGet(args);
+    if (command == "PARAMS")
+        return commandParams(args);
     if (command == "SHUTDOWN") {
         log::info("Encerramento solicitado via IPC");
         shutdownRequested_.store(true);
         return "OK shutting down";
     }
-
     if (command == "HELP")
-        return "COMMANDS PING VERSION STATUS SHUTDOWN HELP";
+        return "COMMANDS PING VERSION STATUS DEVICES ROUTE SET GET PARAMS SHUTDOWN HELP";
 
-    return std::format("ERROR unknown command: {}", verb);
+    return std::format("ERROR unknown command: {}", tokens.front());
+}
+
+std::string Service::commandStatus() {
+    const auto uptime = std::chrono::duration_cast<std::chrono::seconds>(
+        std::chrono::steady_clock::now() - startedAt_);
+    const auto route = engine_.routeStatus();
+    return std::format("RUNNING uptime_s={} clients={} backend={} route={}", uptime.count(),
+                       server_.clientCount(), engine_.backendName(),
+                       route.active ? "active" : "idle");
+}
+
+std::string Service::commandDevices() {
+    const auto devices = engine_.devices();
+    std::string response = std::format("OK {}", devices.size());
+    for (std::size_t i = 0; i < devices.size(); ++i) {
+        const auto& d = devices[i];
+        response += std::format("{}{} | {} | {}{} | {}ch | {:.0f} Hz | {}", kEntrySeparator, i,
+                                backends::toString(d.direction), d.name,
+                                d.isDefault ? " (padrao)" : "", d.channels, d.sampleRate, d.id);
+    }
+    return response;
+}
+
+std::string Service::commandRoute(const std::vector<std::string_view>& args) {
+    if (args.empty())
+        return error("use ROUTE START <fonte> <saida[,saida...]> | ROUTE STOP | ROUTE STATUS");
+
+    const std::string sub = toUpper(args[0]);
+    if (sub == "START") {
+        if (args.size() != 3)
+            return error("use ROUTE START <fonte> <saida[,saida...]>");
+        std::string message;
+        if (!engine_.startRoute(std::string(args[1]), splitCommas(args[2]), message))
+            return error(message);
+        return std::format("OK route started: {} -> {}", args[1], args[2]);
+    }
+    if (sub == "STOP") {
+        engine_.stopRoute();
+        return "OK route stopped";
+    }
+    if (sub == "STATUS") {
+        const auto status = engine_.routeStatus();
+        if (!status.active)
+            return "IDLE";
+        std::string response = std::format("ACTIVE source={}", status.source);
+        if (!status.sourceConnected)
+            response += std::format(" (desconectada: {})", status.sourceError);
+        for (const auto& o : status.outputs) {
+            std::string peaks;
+            for (float p : o.peakDb)
+                peaks += std::format("{}{:.1f}", peaks.empty() ? "" : "/", std::max(p, -120.0f));
+            response += std::format(
+                "{}{} | {} | {:.0f} Hz {}ch | frames={} underruns={} overruns={} | peak={} dB{}",
+                kEntrySeparator, o.deviceName, o.running ? "running" : "desconectado", o.sampleRate,
+                o.channels, o.frames, o.underruns, o.overruns, peaks.empty() ? "-" : peaks,
+                o.error.empty() ? "" : " | erro: " + o.error);
+        }
+        return response;
+    }
+    return error("subcomando ROUTE desconhecido: " + std::string(args[0]));
+}
+
+std::string Service::commandSet(const std::vector<std::string_view>& args) {
+    if (args.size() != 3)
+        return error("use SET <dispositivo|all> <efeito.parametro> <valor>");
+    const auto value = parseFloat(args[2]);
+    if (!value)
+        return error("valor invalido: " + std::string(args[2]));
+    std::string message;
+    if (!engine_.setParameter(std::string(args[0]), args[1], *value, message))
+        return error(message);
+    return "OK";
+}
+
+std::string Service::commandGet(const std::vector<std::string_view>& args) {
+    if (args.size() != 2)
+        return error("use GET <dispositivo> <efeito.parametro>");
+    std::string message;
+    const auto value = engine_.getParameter(std::string(args[0]), args[1], message);
+    if (!value)
+        return error(message);
+    return std::format("OK {}", *value);
+}
+
+std::string Service::commandParams(const std::vector<std::string_view>& args) {
+    const std::string device = args.empty() ? "default" : std::string(args[0]);
+    std::string message;
+    const auto params = engine_.describeParameters(device, message);
+    if (params.empty())
+        return error(message);
+    std::string response = std::format("OK {}", params.size());
+    for (const auto& p : params)
+        response += std::format("{}{} = {} [{} .. {}]{}{}", kEntrySeparator, p.path, p.value,
+                                p.minValue, p.maxValue, p.unit.empty() ? "" : " ", p.unit);
+    return response;
 }
 
 } // namespace eqx::service

@@ -9,12 +9,44 @@ Todos os efeitos são C++ nativo, em tempo real e independentes por dispositivo 
 
 | Efeito | `id` | Implementação |
 |---|---|---|
+| Equalizador de 16 bandas | `eq` | [equalizer.hpp](../effects/include/eqx/effects/equalizer.hpp) |
+| Volume / mudo de saída | `output` | [gain_stage.hpp](../effects/include/eqx/effects/gain_stage.hpp) |
 | Bass Boost | `bass_boost` | [bass_boost.hpp](../effects/include/eqx/effects/bass_boost.hpp) |
 | Intensificador de Graves | `bass_enhancer` | [bass_enhancer.hpp](../effects/include/eqx/effects/bass_enhancer.hpp) |
 | Intensificador de Agudos | `treble_enhancer` | [treble_enhancer.hpp](../effects/include/eqx/effects/treble_enhancer.hpp) |
 | Loudness | `loudness` | [loudness.hpp](../effects/include/eqx/effects/loudness.hpp) |
 | Surround | `surround` | [surround.hpp](../effects/include/eqx/effects/surround.hpp) |
 | Crossover | `crossover` | [crossover.hpp](../effects/include/eqx/effects/crossover.hpp) |
+
+## Cadeia por dispositivo
+Cada dispositivo de saída tem sua própria cadeia, independente das outras:
+
+`eq → bass_boost → bass_enhancer → treble_enhancer → loudness → surround → output → medidor`
+
+Todos os efeitos começam desligados, exceto `eq` (plano) e `output`. Com essa configuração, a
+cadeia padrão é transparente. O crossover tem várias saídas e será ligado pelo Routing Engine
+(Fase 04).
+
+## Equalizador de 16 bandas
+Funciona como EQ gráfico (bandas *peaking* a cada ~2/3 de oitava, de 25 Hz a 18 kHz) ou como EQ
+paramétrico. Cada banda tem frequência, Q, ganho e tipo de filtro próprios.
+
+| Parâmetro | Faixa | Padrão |
+|---|---|---|
+| `preamp` | −24 a +24 dB | 0 dB |
+| `band<N>.gain` (N = 1–16) | −24 a +24 dB | 0 dB |
+| `band<N>.frequency` | 20 Hz–20 kHz | 25 Hz … 18 kHz (log) |
+| `band<N>.q` | 0,1–10 | 1,41 |
+| `band<N>.type` | 0 peaking, 1 low shelf, 2 high shelf, 3 passa-baixa, 4 passa-alta, 5 passa-faixa, 6 notch, 7 all-pass | 0 |
+| `band<N>.enabled` | 0 ou 1 | 1 |
+
+Bandas que não alteram o sinal (por exemplo, *peaking* em 0 dB) não gastam CPU.
+
+## Volume de saída (`output`)
+| Parâmetro | Faixa | Padrão |
+|---|---|---|
+| `gain` | −60 a +12 dB | 0 dB |
+| `mute` | 0 ou 1 | 0 |
 
 ## Bass Boost
 Realce dos graves com filtro *low-shelf*.
