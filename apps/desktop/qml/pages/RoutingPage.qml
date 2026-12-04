@@ -68,7 +68,7 @@ ScrollView {
 
     // The EqualizerX virtual device (driver), when installed: apps play into it and
     // it is the natural source for routing.
-    readonly property var virtualDevice: renderDevices.find(d => /\(EqualizerX\)|^EqualizerX$/.test(d.name))
+    readonly property var virtualDevice: renderDevices.find(d => /\((Tesseract Equalizer|EqualizerX)\)|^(Tesseract Equalizer|EqualizerX)$/.test(d.name))
 
     function pickSourceDevice() {
         if (sourceDevices.find(d => d.id === sourceDevice))
@@ -137,11 +137,11 @@ ScrollView {
                 Repeater {
                     model: [
                         { label: qsTr("Todo o som do sistema"),
-                          hint: qsTr("Todos os programas (menos o próprio EqualizerX), em qualquer saída"), kind: 3 },
+                          hint: qsTr("Todos os programas (menos o próprio Tesseract Equalizer), em qualquer saída"), kind: 3 },
                         { label: qsTr("Um programa ou janela"),
                           hint: qsTr("Só o som de um app: navegador, Spotify, jogo, chamada…"), kind: 4 },
                         { label: qsTr("O que uma saída está tocando (loopback)"),
-                          hint: page.virtualDevice ? qsTr("Escolha “EqualizerX” no som do Windows: tudo que tocar nele passa por aqui")
+                          hint: page.virtualDevice ? qsTr("Escolha “Tesseract Equalizer” no som do Windows: tudo que tocar nele passa por aqui")
                                                    : qsTr("Ex.: a música do navegador no headset"), kind: 2 },
                         { label: qsTr("Entrada / microfone"), hint: qsTr("Microfone, linha ou placa de captura"), kind: 1 },
                         { label: qsTr("Tesseract Player"), hint: qsTr("As músicas e vídeos da fila do player"), kind: 5 },
@@ -200,7 +200,7 @@ ScrollView {
                     wrapMode: Text.Wrap
                     color: Theme.textDim
                     font.pixelSize: 11
-                    text: qsTr("O som continua saindo também onde o programa toca. Para ouvir só pelo EqualizerX, "
+                    text: qsTr("O som continua saindo também onde o programa toca. Para ouvir só pelo Tesseract Equalizer, "
                              + "mande o programa (ou o Windows) para uma saída que você não escuta.")
                 }
                 ComboBox {
@@ -658,7 +658,7 @@ ScrollView {
                     wrapMode: Text.Wrap
                     color: Theme.warn
                     font.pixelSize: 12
-                    text: qsTr("“%1” toca o som original direto pelo Windows, fora do EqualizerX, e não pode ser atrasado. "
+                    text: qsTr("“%1” toca o som original direto pelo Windows, fora do Tesseract Equalizer, e não pode ser atrasado. "
                              + "Para sincronizar todos os aparelhos que você ouve, toque a música numa saída que você NÃO escuta "
                              + "(por exemplo, Realtek Digital ou Sonic Studio), use-a como fonte e marque todos os aparelhos audíveis como saídas.")
                           .arg(syncCard.sourceDevice ? syncCard.sourceDevice.name : "")
@@ -682,7 +682,7 @@ ScrollView {
                             Layout.fillWidth: true
                         }
                         Label {
-                            text: qsTr("EqualizerX ~%1 ms + o atraso do próprio aparelho").arg(Math.round(modelData.latencyMs))
+                            text: qsTr("Tesseract Equalizer ~%1 ms + o atraso do próprio aparelho").arg(Math.round(modelData.latencyMs))
                             color: Theme.textMuted
                             font.pixelSize: 11
                         }

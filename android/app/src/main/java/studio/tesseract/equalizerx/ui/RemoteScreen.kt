@@ -100,7 +100,7 @@ fun RemoteScreen() {
             title = { Text("Parear com ${pc.name}") },
             text = {
                 androidx.compose.foundation.layout.Column {
-                    Text("No PC, abra EqualizerX > Configurações > Controle remoto, ligue e toque em “Parear um aparelho”. Digite o código mostrado:")
+                    Text("No PC, abra o Tesseract Equalizer > Configurações > Controle remoto, ligue e toque em “Parear um aparelho”. Digite o código mostrado:")
                     OutlinedTextField(value = code, onValueChange = { code = it.filter(Char::isDigit).take(6) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                         label = { Text("Código de 6 dígitos") }, singleLine = true,
@@ -129,7 +129,7 @@ fun RemoteScreen() {
 
         if (!connected) {
             item {
-                Card("Computadores na rede", subtitle = "O EqualizerX do PC precisa estar com o controle remoto ligado (Configurações).",
+                Card("Computadores na rede", subtitle = "O Tesseract Equalizer do PC precisa estar com o controle remoto ligado (Configurações).",
                     trailing = { if (searching) CircularProgressIndicator(color = Eqx.cyan) }) {
                     if (pcs.isEmpty() && !searching) Text("Nenhum encontrado.", color = Eqx.textMuted)
                     for (pc in pcs)

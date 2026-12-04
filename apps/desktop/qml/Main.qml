@@ -39,7 +39,7 @@ ApplicationWindow {
     minimumWidth: 1000
     minimumHeight: 640
     visible: !startHidden
-    title: "EqualizerX"
+    title: "Tesseract Equalizer"
     color: Theme.bg
 
     Material.theme: Material.Dark
@@ -67,14 +67,14 @@ ApplicationWindow {
     }
     onSelectedDeviceChanged: if (selectedDevice !== "") service.loadParams(selectedDevice)
 
-    // Closing the window keeps EqualizerX in the tray; audio is never interrupted.
+    // Closing the window keeps Tesseract Equalizer in the tray; audio is never interrupted.
     onClosing: (close) => {
         if (App.trayAvailable) {
             close.accepted = false
             window.hide()
             if (!hiddenNoticeShown) {
                 hiddenNoticeShown = true
-                App.notify("EqualizerX", qsTr("Continua rodando na bandeja. O áudio não foi interrompido."))
+                App.notify("Tesseract Equalizer", qsTr("Continua rodando na bandeja. O áudio não foi interrompido."))
             }
         }
     }

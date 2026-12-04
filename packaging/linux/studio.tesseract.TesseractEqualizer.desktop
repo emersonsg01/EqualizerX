@@ -1,13 +1,13 @@
 [Desktop Entry]
 Type=Application
-Name=EqualizerX
+Name=Tesseract Equalizer
 GenericName=Audio Equalizer
 GenericName[pt_BR]=Equalizador de áudio
 Comment=Professional equalization, effects and multi-output audio routing
 Comment[pt_BR]=Equalização, efeitos e roteamento de áudio para várias saídas
-Exec=EqualizerX
-Icon=studio.tesseract.EqualizerX
+Exec=TesseractEqualizer
+Icon=studio.tesseract.TesseractEqualizer
 Terminal=false
 Categories=AudioVideo;Audio;Mixer;
 Keywords=equalizer;eq;audio;sound;surround;bass;
-StartupWMClass=EqualizerX
+StartupWMClass=TesseractEqualizer

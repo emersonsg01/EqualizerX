@@ -30,9 +30,9 @@ QString endpointName() {
 
 QString serviceExecutablePath() {
 #ifdef Q_OS_WIN
-    const QString exe = QStringLiteral("EqualizerXService.exe");
+    const QString exe = QStringLiteral("TesseractEqualizerService.exe");
 #else
-    const QString exe = QStringLiteral("EqualizerXService");
+    const QString exe = QStringLiteral("TesseractEqualizerService");
 #endif
     return QDir(QCoreApplication::applicationDirPath()).filePath(exe);
 }

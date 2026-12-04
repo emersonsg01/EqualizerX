@@ -1,6 +1,6 @@
 package studio.tesseract.equalizerx.dsp
 
-/** JNI bindings of the C++ chain (same effects as EqualizerX for desktop). */
+/** JNI bindings of the C++ chain (same effects as Tesseract Equalizer for desktop). */
 object NativeDsp {
     init {
         System.loadLibrary("eqx_android")

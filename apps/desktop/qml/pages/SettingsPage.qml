@@ -20,7 +20,15 @@ ScrollView {
             Layout.leftMargin: 28
             Layout.rightMargin: 28
             title: qsTr("Sobre")
-            Label { text: "EqualizerX " + Qt.application.version + " — Tesseract Studio"; color: Theme.text }
+            Label { text: "Tesseract Equalizer " + Qt.application.version; color: Theme.text; font.pixelSize: 16; font.weight: Font.DemiBold }
+            Label {
+                text: qsTr("Desenvolvido por") + " <a href=\"https://portifolio-henna-omega.vercel.app/\" style=\"color:#22d3ee; text-decoration:none\">Tesseract Studio / Emerson de Souza Gonçalves</a>"
+                textFormat: Text.RichText
+                color: Theme.textMuted
+                font.pixelSize: 13
+                onLinkActivated: (link) => Qt.openUrlExternally(link)
+                HoverHandler { cursorShape: Qt.PointingHandCursor }
+            }
             Label { text: qsTr("Serviço: ") + (page.service.serviceVersion || "—"); color: Theme.textMuted; font.pixelSize: 12 }
             Label { text: qsTr("Backend de áudio: ") + (page.service.backend || "—").toUpperCase(); color: Theme.textMuted; font.pixelSize: 12 }
         }
@@ -30,7 +38,7 @@ ScrollView {
             Layout.leftMargin: 28
             Layout.rightMargin: 28
             title: qsTr("Segundo plano")
-            subtitle: qsTr("A interface é só um painel de controle: fechar a janela mantém o EqualizerX na bandeja e o áudio continua.")
+            subtitle: qsTr("A interface é só um painel de controle: fechar a janela mantém o Tesseract Equalizer na bandeja e o áudio continua.")
 
             RowLayout {
                 Button {
@@ -62,7 +70,7 @@ ScrollView {
             Layout.rightMargin: 28
             Layout.bottomMargin: 28
             title: qsTr("Controle remoto (celular e TV)")
-            subtitle: qsTr("O app EqualizerX para Android controla este PC pela rede local: rota, volumes, EQ, presets e o Tesseract Player.")
+            subtitle: qsTr("O app Tesseract Equalizer para Android e TV controla este PC pela rede local: rota, volumes, EQ, presets e o Tesseract Player.")
 
             property var st: ({ enabled: false, running: false, port: 47800, pairing: false, code: "", devices: [], connected: [], addresses: [], error: "" })
             function refresh() {

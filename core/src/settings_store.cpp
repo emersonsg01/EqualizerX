@@ -86,7 +86,17 @@ std::filesystem::path defaultSettingsPath() {
     if (base.empty())
         base = env("HOME") / ".config";
 #endif
-    return base / "Tesseract Studio" / "EqualizerX" / "settings.json";
+    const auto folder = base / "Tesseract Studio" / "Tesseract Equalizer";
+    // Settings of the versions named "EqualizerX": copied once, the old folder stays.
+    const auto old = base / "Tesseract Studio" / "EqualizerX";
+    std::error_code ec;
+    if (!std::filesystem::exists(folder / "settings.json", ec) && std::filesystem::exists(old / "settings.json", ec)) {
+        std::filesystem::create_directories(folder, ec);
+        for (const char* name : {"settings.json", "remote.json"})
+            if (std::filesystem::exists(old / name, ec))
+                std::filesystem::copy_file(old / name, folder / name, std::filesystem::copy_options::skip_existing, ec);
+    }
+    return folder / "settings.json";
 }
 
 bool saveSettings(const Settings& settings, const std::filesystem::path& path, std::string& error) {

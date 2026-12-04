@@ -10,7 +10,7 @@ estéreo. "Tempo real" = fração dos 10 ms que cada bloco consome numa única t
 | Cadeia completa (todos os efeitos + EQ 16 bandas) por saída | < 5% do tempo real | **2,0%** (201 µs/bloco) |
 | Conversão de taxa (ASRC 64 taps) por saída | < 1% | **0,28%** (28 µs) |
 | 4 saídas simultâneas, tudo ligado, com conversão | < 15% de um núcleo | ~9% |
-| Latência adicionada pelo caminho EqualizerX (fonte de dispositivo) | ≤ 60 ms | 44–58 ms (período do aparelho + margem adaptativa) |
+| Latência adicionada pelo caminho Tesseract Equalizer (fonte de dispositivo) | ≤ 60 ms | 44–58 ms (período do aparelho + margem adaptativa) |
 | Falhas de buffer em uso contínuo | 0 | 0 (teste prolongado, abaixo) |
 | Crescimento de memória em uso contínuo | < 20 MB | ver teste prolongado |
 | Plugin que trava ou cai | o áudio não para | bloco seco; host reiniciado em ≤ 3 s |

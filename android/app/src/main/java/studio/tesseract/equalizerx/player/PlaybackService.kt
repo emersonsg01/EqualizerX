@@ -13,7 +13,7 @@ import androidx.media3.session.MediaSessionService
 import studio.tesseract.equalizerx.dsp.SoundSettings
 
 /**
- * Tesseract Player engine: ExoPlayer with the EqualizerX processor in its
+ * Tesseract Player engine: ExoPlayer with the Tesseract Equalizer processor in its
  * audio path, inside a media session service so music keeps playing with the
  * screen off and shows lock-screen / notification controls.
  */

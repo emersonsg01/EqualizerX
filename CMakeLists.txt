@@ -2,11 +2,14 @@ cmake_minimum_required(VERSION 3.24)
 
 project(EqualizerX
     VERSION 0.1.0
-    DESCRIPTION "EqualizerX - professional audio equalization and routing by Tesseract Studio"
+    DESCRIPTION "Tesseract Equalizer - professional audio equalization and routing by Tesseract Studio"
     HOMEPAGE_URL "https://tesseract.studio/equalizerx"
     LANGUAGES CXX)
 
 set(EQX_COMPANY "Tesseract Studio")
+set(EQX_PRODUCT_NAME "Tesseract Equalizer")
+set(EQX_AUTHOR "Tesseract Studio / Emerson de Souza Gonçalves")
+set(EQX_AUTHOR_URL "https://portifolio-henna-omega.vercel.app/")
 set(EQX_PLAYER_NAME "Tesseract Player")
 
 set(CMAKE_CXX_STANDARD 20)
@@ -43,7 +46,7 @@ endif()
 # Where executables are installed. On macOS the service and CLI live inside the
 # app bundle, next to the UI, so the UI can start the service.
 if(APPLE AND Qt6_FOUND)
-    set(EQX_INSTALL_BINDIR "EqualizerX.app/Contents/MacOS")
+    set(EQX_INSTALL_BINDIR "TesseractEqualizer.app/Contents/MacOS")
 else()
     set(EQX_INSTALL_BINDIR "${CMAKE_INSTALL_BINDIR}")
 endif()

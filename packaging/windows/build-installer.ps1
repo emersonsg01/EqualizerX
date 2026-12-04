@@ -1,12 +1,12 @@
 <#
 .SYNOPSIS
-  Builds the EqualizerX Windows installer.
+  Builds the Tesseract Equalizer Windows installer.
 
 .DESCRIPTION
   1. Configures and builds the Release preset with MSVC and Qt.
   2. Installs into build/windows-release/stage (Qt runtime deployed by CMake,
      MSVC runtime copied app-local).
-  3. Compiles packaging/windows/EqualizerX.iss with Inno Setup into dist/.
+  3. Compiles packaging/windows/TesseractEqualizer.iss with Inno Setup into dist/.
 
 .EXAMPLE
   powershell -ExecutionPolicy Bypass -File packaging\windows\build-installer.ps1 -QtDir F:\Qt\6.8.3\msvc2022_64
@@ -39,7 +39,7 @@ if (-not $SkipBuild) {
     $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
     $vs = & $vswhere -latest -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
     $vcvars = "$vs\VC\Auxiliary\Build\vcvars64.bat"
-    Write-Host "==> EqualizerX ${version}: build Release" -ForegroundColor Cyan
+    Write-Host "==> Tesseract Equalizer ${version}: build Release" -ForegroundColor Cyan
     $cmd = "`"$vcvars`" >nul && cd /d `"$root`" && " +
            "cmake --preset windows-release -DCMAKE_PREFIX_PATH=`"$QtDir`" -DEQX_BUILD_TESTS=OFF && " +
            "cmake --build --preset windows-release"
@@ -55,8 +55,8 @@ if (-not $SkipBuild) {
 Write-Host "==> Gerando o instalador" -ForegroundColor Cyan
 New-Item -ItemType Directory -Force $dist | Out-Null
 & $iscc /Q "/DAppVersion=$version" "/DSourceDir=$stage" "/DOutputDir=$dist" `
-    "/DIconFile=$root\resources\icons\equalizerx.ico" "$root\packaging\windows\EqualizerX.iss"
+    "/DIconFile=$root\resources\icons\tesseract_equalizer.ico" "$root\packaging\windows\TesseractEqualizer.iss"
 if ($LASTEXITCODE -ne 0) { throw "Falha no Inno Setup" }
 
-$setup = Get-Item "$dist\EqualizerX-$version-windows-x64-setup.exe"
+$setup = Get-Item "$dist\TesseractEqualizer-$version-windows-x64-setup.exe"
 Write-Host ("==> Pronto: {0} ({1:N1} MB)" -f $setup.FullName, ($setup.Length / 1MB)) -ForegroundColor Green

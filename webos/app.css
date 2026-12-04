@@ -1,4 +1,4 @@
-/* EqualizerX for LG webOS - Dark Futuristic (spec 12.2), 1920x1080, readable from the sofa. */
+/* Tesseract Equalizer for LG webOS - Dark Futuristic (spec 12.2), 1920x1080, readable from the sofa. */
 :root {
     --bg: #06090f; --panel: #0d131d; --panel-alt: #121a27; --border: #1c2738;
     --text: #e6edf7; --muted: #7d8ba3; --cyan: #22d3ee; --violet: #8b5cf6; --danger: #f43f5e; --ok: #34d399;
@@ -14,7 +14,9 @@ header { display: flex; align-items: center; gap: 24px; padding: 28px 64px; }
 nav { display: flex; gap: 12px; flex: 1; }
 #pcname { margin-left: auto; }
 main { padding: 0 64px; height: 860px; }
-footer { position: absolute; bottom: 20px; left: 64px; font-size: 20px; }
+footer { position: absolute; bottom: 20px; left: 64px; right: 64px; font-size: 20px;
+    display: flex; justify-content: space-between; }
+footer .signature { color: var(--muted); text-decoration: none; font-size: 18px; }
 h2 { margin: 0 0 18px; font-size: 32px; font-weight: 600; }
 .muted { color: var(--muted); }
 .error { color: var(--danger); }

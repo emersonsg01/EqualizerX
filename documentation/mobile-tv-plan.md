@@ -1,4 +1,4 @@
-# EqualizerX em Android, Android TV, Fire TV e webOS (LG)
+# Tesseract Equalizer em Android, Android TV, Fire TV e webOS (LG)
 
 > **Status:** o app Android (celular, tablet, Android TV e Fire TV) existe em `android/`: Tesseract
 > Player com Media3 e o DSP C++ via NDK, e controle remoto do PC pela API de rede do serviço (R1).
@@ -12,11 +12,11 @@
 1. Na TV, instale o app **Developer Mode** (LG Content Store), entre com uma conta LG Developer e
    ative o modo desenvolvedor (a TV reinicia; a sessão vale 50 h e pode ser renovada no app).
 2. No PC: `ares-setup-device` → adicione a TV com o IP e a *passphrase* mostrados no app.
-3. `ares-install -d <tv> dist\EqualizerX-0.1.0-webos.ipk` e `ares-launch -d <tv> studio.tesseract.equalizerx`.
+3. `ares-install -d <tv> dist\TesseractEqualizer-0.1.0-webos.ipk` e `ares-launch -d <tv> studio.tesseract.equalizerx`.
 Para publicar na LG Content Store é preciso uma conta no LG Seller Lounge.
 
 ## Por que não é o mesmo app do PC
-O EqualizerX de desktop é um **motor de áudio do sistema**: ele captura o que outros apps tocam,
+O Tesseract Equalizer de desktop é um **motor de áudio do sistema**: ele captura o que outros apps tocam,
 processa e envia para várias saídas. Nas plataformas abaixo isso não é permitido a apps comuns:
 
 | Plataforma | Limitação |
@@ -28,8 +28,8 @@ processa e envia para várias saídas. Nas plataformas abaixo isso não é permi
 Por isso, decidimos fazer **dois apps** nessas plataformas: um **controle remoto** e um
 **player com EQ**.
 
-## 1. Controle remoto do EqualizerX do PC
-Pelo celular ou pela TV, o usuário controla o EqualizerX do computador: rotas, EQ, efeitos, volume
+## 1. Controle remoto do Tesseract Equalizer do PC
+Pelo celular ou pela TV, o usuário controla o Tesseract Equalizer do computador: rotas, EQ, efeitos, volume
 e medidores.
 
 **Arquitetura**
@@ -46,7 +46,7 @@ e medidores.
      suporte a controle remoto da TV (D-pad, leanback) (R4).
 
 ## 2. Tesseract Player independente
-O player toca arquivos e streams do próprio aparelho, com o EQ e os efeitos do EqualizerX.
+O player toca arquivos e streams do próprio aparelho, com o EQ e os efeitos do Tesseract Equalizer.
 
 | Plataforma | Implementação |
 |---|---|

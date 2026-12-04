@@ -27,7 +27,7 @@ Window {
     height: 236
     flags: Qt.Tool | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint
     color: "transparent"
-    title: "EqualizerX"
+    title: "Tesseract Equalizer"
 
     Material.theme: Material.Dark
     Material.accent: Theme.cyan
@@ -56,7 +56,7 @@ Window {
                 ColumnLayout {
                     spacing: 0
                     Layout.fillWidth: true
-                    Label { text: "EqualizerX"; color: Theme.text; font.pixelSize: 14; font.weight: Font.DemiBold }
+                    Label { text: "Tesseract Equalizer"; color: Theme.text; font.pixelSize: 14; font.weight: Font.DemiBold }
                     Label {
                         text: mini.deviceName || qsTr("Nenhum dispositivo")
                         color: Theme.textMuted

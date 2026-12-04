@@ -21,7 +21,7 @@ import java.net.SocketTimeoutException
 data class RemotePc(val name: String, val host: String, val port: Int = 47800)
 
 /**
- * Talks to EqualizerXService over the local network (see
+ * Talks to TesseractEqualizerService over the local network (see
  * apps/service/remote_server.hpp): line-based, same commands as eqxctl.
  */
 class RemoteClient(private val context: Context) {

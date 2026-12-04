@@ -27,7 +27,7 @@ Os nomes de comandos não diferenciam maiúsculas de minúsculas.
 | Requisição | Resposta |
 |---|---|
 | `PING` | `PONG` |
-| `VERSION` | `EqualizerX 0.1.0 (Tesseract Studio)` |
+| `VERSION` | `Tesseract Equalizer 0.1.0 (Tesseract Studio)` |
 | `STATUS` | `RUNNING uptime_s=<n> clients=<n> backend=<wasapi\|null> route=<active\|idle>` |
 | `DEVICES` | `OK <n> \|\| <índice> \| render\|capture \| <nome> [(padrao)] \| <canais>ch \| <taxa> Hz \| <id> ...` |
 | `ROUTE START <fonte> <disp[,disp...]>` | `OK route started: ...` |
@@ -64,7 +64,7 @@ Qualquer falha responde `ERROR <mensagem>`. Uma linha com mais de 64 KiB recebe
 |---|---|
 | `tone:<hz>` | Tom de teste a −12 dBFS, gerado em cada saída |
 | `click:<bpm>` | Cliques de metrônomo simultâneos em todas as saídas, para alinhar de ouvido |
-| `system` | O som de **todos os programas, exceto o próprio EqualizerX**, em qualquer saída (WASAPI process loopback). Não gera realimentação nem tocando na mesma saída. |
+| `system` | O som de **todos os programas, exceto o próprio Tesseract Equalizer**, em qualquer saída (WASAPI process loopback). Não gera realimentação nem tocando na mesma saída. |
 | `app:<pid\|exe\|título>` | O som de um programa e dos processos filhos dele. Exemplos: `app:spotify.exe`, `app:22128` (PID da janela) ou `app:YouTube` (parte do título da janela). Se o programa for reaberto, ele é encontrado de novo pelo nome. |
 | `capture:<disp>` | Entrada: microfone ou linha |
 | `loopback:<disp>` | O que um dispositivo de saída está tocando |
@@ -121,7 +121,7 @@ SET all output.mute 1
 ```
 
 Os valores, os plugins de cada slot (com o estado interno deles), os presets e a rota ficam salvos
-em `%LOCALAPPDATA%\Tesseract Studio\EqualizerX\settings.json` (gravação atômica, ~1 s depois da
+em `%LOCALAPPDATA%\Tesseract Studio\Tesseract Equalizer\settings.json` (gravação atômica, ~1 s depois da
 última mudança). Ao iniciar, o serviço restaura a rota com as saídas que estiverem conectadas.
 
 ## Controle remoto pela rede

@@ -1,5 +1,6 @@
-/* EqualizerX for LG webOS.
- *  - Controle do PC: talks to EqualizerXService over its HTTP API (port 47800).
+/* Tesseract Equalizer for LG webOS.
+ * Tesseract Studio / Emerson de Souza Gonçalves - https://portifolio-henna-omega.vercel.app/
+ *  - Controle do PC: talks to TesseractEqualizerService over its HTTP API (port 47800).
  *  - Ouvir na TV: streams the PC Tesseract Player queue and plays it on the TV
  *    through a WebAudio chain (16-band EQ with the same bands as the desktop,
  *    bass boost, night compressor, stereo widening).
@@ -68,7 +69,7 @@
         $("connectMsg").textContent = "Conectando…";
         request("POST", "/api/hello", "", function (status, data) {
             if (status !== 200 || !data) {
-                $("connectMsg").textContent = "Não encontrei o EqualizerX em " + pc.host + ". O controle remoto está ligado no PC?";
+                $("connectMsg").textContent = "Não encontrei o Tesseract Equalizer em " + pc.host + ". O controle remoto está ligado no PC?";
                 return;
             }
             pc.name = data.name;

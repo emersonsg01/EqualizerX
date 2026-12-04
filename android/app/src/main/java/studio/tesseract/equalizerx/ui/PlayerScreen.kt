@@ -147,7 +147,7 @@ fun PlayerScreen() {
     }
 
     Column(Modifier.fillMaxSize()) {
-        Card("Tesseract Player", subtitle = "Com o EQ e os efeitos do EqualizerX", highlighted = playing) {
+        Card("Tesseract Player", subtitle = "Com o EQ e os efeitos do Tesseract Equalizer", highlighted = playing) {
             Text(title, color = Eqx.text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold,
                 maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))
             Text(artist.ifEmpty { " " }, color = Eqx.textMuted, maxLines = 1)

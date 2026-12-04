@@ -22,9 +22,9 @@ namespace {
 
 std::filesystem::path serviceExecutable() {
 #ifdef _WIN32
-    return executableDirectory() / "EqualizerXService.exe";
+    return executableDirectory() / "TesseractEqualizerService.exe";
 #else
-    return executableDirectory() / "EqualizerXService";
+    return executableDirectory() / "TesseractEqualizerService";
 #endif
 }
 
@@ -69,7 +69,7 @@ std::filesystem::path serviceLogPath() {
     if (base.empty())
         base = envPath("HOME") / ".local" / "share";
 #endif
-    return base / "Tesseract Studio" / "EqualizerX" / "logs" / "service.log";
+    return base / "Tesseract Studio" / "Tesseract Equalizer" / "logs" / "service.log";
 }
 
 bool launchService(const std::string& endpoint, std::string& error) {

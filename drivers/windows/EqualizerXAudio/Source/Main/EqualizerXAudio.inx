@@ -125,9 +125,9 @@ PKEY_AudioEndpoint_Supports_EventDriven_Mode = "{1DA5D803-D492-4EDD-8C23-E0C0FFE
 ;Localizable
 ProviderName = "Tesseract Studio"
 MfgName      = "Tesseract Studio"
-DiskName     = "EqualizerX Driver Disk"
+DiskName     = "Tesseract Equalizer Driver Disk"
 
-EQX.DeviceDesc = "EqualizerX"
-EQX.SvcDesc    = "EqualizerX Virtual Audio Device"
-EQX.WaveSpeaker.szPname     = "EqualizerX"
-EQX.TopologySpeaker.szPname = "EqualizerX"
+EQX.DeviceDesc = "Tesseract Equalizer"
+EQX.SvcDesc    = "Tesseract Equalizer Virtual Audio Device"
+EQX.WaveSpeaker.szPname     = "Tesseract Equalizer"
+EQX.TopologySpeaker.szPname = "Tesseract Equalizer"

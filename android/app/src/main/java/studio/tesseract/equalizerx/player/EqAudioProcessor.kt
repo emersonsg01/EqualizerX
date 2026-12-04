@@ -10,7 +10,7 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
 /**
- * Media3 audio processor running the EqualizerX C++ chain on everything the
+ * Media3 audio processor running the Tesseract Equalizer C++ chain on everything the
  * Tesseract Player decodes (16-bit or float PCM, any rate and channel count).
  */
 @UnstableApi

@@ -1,4 +1,4 @@
-// EqualizerXService - background process that owns audio processing.
+// TesseractEqualizerService - background process that owns audio processing.
 // Phase 01: exposes the IPC control endpoint only.
 
 #include "service.hpp"
@@ -22,7 +22,7 @@ std::atomic<bool> g_stopRequested{false};
 extern "C" void onSignal(int) { g_stopRequested.store(true); }
 
 void printUsage() {
-    std::printf("Uso: EqualizerXService [opcoes]\n"
+    std::printf("Uso: TesseractEqualizerService [opcoes]\n"
                 "  --endpoint <nome>   Nome do endpoint IPC (padrao: %s)\n"
                 "  --log-file <arq>    Grava o log tambem neste arquivo\n"
                 "  --null-audio        Usa dispositivos virtuais de teste (sem audio real)\n"
@@ -53,9 +53,9 @@ int main(int argc, char** argv) {
             return 0;
         }
         if (arg == "--version") {
-            std::printf("%s Service %s - %s\n", std::string(version::kProductName).c_str(),
-                        std::string(version::kVersion).c_str(),
-                        std::string(version::kCompanyName).c_str());
+            std::printf("%s Service %s\n%s\n%s\n", std::string(version::kProductName).c_str(),
+                        std::string(version::kVersion).c_str(), std::string(version::kAuthor).c_str(),
+                        std::string(version::kAuthorUrl).c_str());
             return 0;
         }
         if (arg == "--verbose") {
@@ -99,7 +99,7 @@ int main(int argc, char** argv) {
     case ipc::StartResult::Ok:
         break;
     case ipc::StartResult::AlreadyRunning:
-        log::warn("Ja existe um EqualizerX Service em execucao no endpoint {}", endpoint);
+        log::warn("Ja existe um Tesseract Equalizer Service em execucao no endpoint {}", endpoint);
         return 2;
     case ipc::StartResult::Error:
         log::error("Falha ao iniciar o endpoint IPC {}", endpoint);

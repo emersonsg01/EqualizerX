@@ -31,18 +31,20 @@ Rectangle {
             Layout.leftMargin: 16
             Layout.bottomMargin: 18
             spacing: 10
-            TesseractView {
-                Layout.preferredWidth: 46
-                Layout.preferredHeight: 46
-                scaleFactor: 0.25
-                speed: 0.6
+            Image {
+                source: "qrc:/qt/qml/EqualizerX/icons/tesseract_equalizer_256.png"
+                Layout.preferredWidth: 44
+                Layout.preferredHeight: 44
+                sourceSize: Qt.size(88, 88)
+                smooth: true
+                mipmap: true
             }
             ColumnLayout {
                 spacing: 0
                 Label {
-                    text: "EqualizerX"
+                    text: "Tesseract Equalizer"
                     color: Theme.text
-                    font.pixelSize: 19
+                    font.pixelSize: 16
                     font.weight: Font.DemiBold
                     font.letterSpacing: 0.5
                 }

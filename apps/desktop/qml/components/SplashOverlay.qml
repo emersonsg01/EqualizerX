@@ -62,7 +62,7 @@ Rectangle {
 
         Label {
             anchors.horizontalCenter: parent.horizontalCenter
-            text: "EqualizerX"
+            text: "Tesseract Equalizer"
             color: Theme.text
             font.pixelSize: 40
             font.weight: Font.Light

@@ -1,6 +1,7 @@
 package studio.tesseract.equalizerx.ui
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -16,6 +17,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -60,7 +63,7 @@ fun EqScreen() {
             Text("Equalizador", color = Eqx.text, fontSize = 24.sp, modifier = Modifier.padding(16.dp))
         }
         item {
-            Card("Curva de resposta", subtitle = "EQ de 16 bandas do EqualizerX") {
+            Card("Curva de resposta", subtitle = "EQ de 16 bandas do Tesseract Equalizer") {
                 EqCurve(version)
                 Row(Modifier.horizontalScroll(rememberScrollState()).padding(top = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -97,6 +100,7 @@ fun EqScreen() {
                 }
             }
         }
+        item { AboutCard() }
         item { Row(Modifier.height(24.dp)) {} }
     }
 }
@@ -119,5 +123,33 @@ private fun EqCurve(version: Int) {
             if (i == 0) path.moveTo(x, py) else path.lineTo(x, py)
         }
         drawPath(path, Eqx.cyan, style = Stroke(width = 4f))
+    }
+}
+
+private const val AUTHOR = "Tesseract Studio / Emerson de Souza Gonçalves"
+private const val AUTHOR_URL = "https://portifolio-henna-omega.vercel.app/"
+
+/** "Sobre": app version and the author's signature, linking to the portfolio. */
+@Composable
+private fun AboutCard() {
+    val context = LocalContext.current
+    val version = runCatching {
+        context.packageManager.getPackageInfo(context.packageName, 0).versionName
+    }.getOrNull() ?: ""
+    Card("Sobre", subtitle = "Tesseract Equalizer $version") {
+        Text("Desenvolvido por", color = Eqx.textMuted, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
+        Text(
+            AUTHOR, color = Eqx.cyan, fontSize = 14.sp, fontWeight = FontWeight.Medium,
+            modifier = Modifier
+                .padding(top = 2.dp)
+                .clickable {
+                    runCatching {
+                        context.startActivity(
+                            android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(AUTHOR_URL))
+                                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                        )
+                    }
+                },
+        )
     }
 }

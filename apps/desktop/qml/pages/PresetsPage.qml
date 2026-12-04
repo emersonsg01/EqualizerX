@@ -38,7 +38,7 @@ ScrollView {
     FileDialog {
         id: exportDialog
         fileMode: FileDialog.SaveFile
-        nameFilters: [qsTr("Preset do EqualizerX (*.eqxpreset)")]
+        nameFilters: [qsTr("Preset do Tesseract Equalizer (*.eqxpreset)")]
         defaultSuffix: "eqxpreset"
         onAccepted: {
             const name = page.selected
@@ -53,7 +53,7 @@ ScrollView {
     FileDialog {
         id: importDialog
         fileMode: FileDialog.OpenFile
-        nameFilters: [qsTr("Preset do EqualizerX (*.eqxpreset)"), qsTr("Todos os arquivos (*)")]
+        nameFilters: [qsTr("Preset do Tesseract Equalizer (*.eqxpreset)"), qsTr("Todos os arquivos (*)")]
         onAccepted: {
             const data = page.service.readBase64File(selectedFile)
             const file = selectedFile.toString()

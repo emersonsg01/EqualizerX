@@ -1,0 +1,14 @@
+# systemd user unit for the Tesseract Equalizer audio service (spec section 13).
+# Enable with: systemctl --user enable --now tesseract-equalizer
+[Unit]
+Description=Tesseract Equalizer audio service (Tesseract Studio)
+After=pipewire.service
+
+[Service]
+Type=simple
+ExecStart=/opt/tesseract-equalizer/bin/TesseractEqualizerService
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=default.target

@@ -1,6 +1,6 @@
-# EqualizerX
+# Tesseract Equalizer
 
-**EqualizerX** é uma suíte profissional de equalização, efeitos e roteamento de áudio para
+**Tesseract Equalizer** é uma suíte profissional de equalização, efeitos e roteamento de áudio para
 Windows, macOS e Linux, desenvolvida pela **Tesseract Studio**. O player multimídia embutido
 se chama **Tesseract Player**.
 
@@ -17,9 +17,9 @@ A interface e o processamento de áudio são processos separados. Fechar a janel
 interrompe o áudio. Cada plugin VST3 roda num terceiro processo, isolado.
 
 ```
-EqualizerX (Qt/QML) ──IPC──▶ EqualizerXService ──▶ Audio Core / DSP / Routing ──▶ Dispositivos
+Tesseract Equalizer (Qt/QML) ──IPC──▶ TesseractEqualizerService ──▶ Audio Core / DSP / Routing ──▶ Dispositivos
 eqxctl (CLI)        ──IPC──▶        │
-                                    └─memória compartilhada─▶ EqualizerXPluginHost (1 por plugin)
+                                    └─memória compartilhada─▶ TesseractEqualizerPluginHost (1 por plugin)
 ```
 
 | Diretório | Conteúdo |
@@ -30,10 +30,10 @@ eqxctl (CLI)        ──IPC──▶        │
 | `effects/` | EQ de 16 bandas, Bass Boost, Intensificadores, Loudness, Surround, Espacial (HRTF/binaural), Compressor, Limitador, Crossover, volumes e atraso de sincronia ([detalhes](documentation/effects.md)) |
 | `plugins/` | Slots de plugin do serviço e protocolo com o host |
 | `backends/` | WASAPI (Windows) e backend nulo para testes |
-| `drivers/` | Driver de dispositivo virtual "EqualizerX" (Windows, WDK) |
-| `apps/service/` | `EqualizerXService`, processo em segundo plano |
-| `apps/plugin_host/` | `EqualizerXPluginHost`, um processo por plugin VST3 (com o editor do plugin) |
-| `apps/desktop/` | `EqualizerX`, interface Qt 6 / QML |
+| `drivers/` | Driver de dispositivo virtual "Tesseract Equalizer" (Windows, WDK) |
+| `apps/service/` | `TesseractEqualizerService`, processo em segundo plano |
+| `apps/plugin_host/` | `TesseractEqualizerPluginHost`, um processo por plugin VST3 (com o editor do plugin) |
+| `apps/desktop/` | `Tesseract Equalizer`, interface Qt 6 / QML |
 | `apps/cli/` | `eqxctl`, cliente de linha de comando |
 | `webos/` | App para TVs LG webOS (HTML/JS, WebAudio) |
 | `android/` | App Android (Kotlin/Compose + Media3), mesmo DSP compilado com o NDK |
@@ -67,11 +67,11 @@ Linux / macOS: use os presets `linux-debug` / `macos-debug`. Os executáveis fic
 
 | Plataforma | Pacote | Como gerar |
 |---|---|---|
-| Windows 10/11 x64 | `EqualizerX-<versão>-windows-x64-setup.exe` (Inno Setup) | `packaging\windows\build-installer.ps1 -QtDir F:\Qt\6.8.3\msvc2022_64` → `dist\` |
+| Windows 10/11 x64 | `TesseractEqualizer-<versão>-windows-x64-setup.exe` (Inno Setup) | `packaging\windows\build-installer.ps1 -QtDir F:\Qt\6.8.3\msvc2022_64` → `dist\` |
 | Linux x86_64 | AppImage, `.deb` e `.tar.gz` | GitHub Actions → *Release packages* |
 | macOS 13.3+ | `.dmg` | GitHub Actions → *Release packages* |
-| Android 8+, Android TV, Fire TV | `EqualizerX-<versão>-android.apk`: Tesseract Player com o EQ e os efeitos (C++ via NDK) + controle remoto do PC | `packaging\android\build-apk.ps1 -Sdk F:\Android\Sdk` → `dist\` |
-| TVs LG webOS | `EqualizerX-<versão>-webos.ipk`: controle remoto do PC + "Ouvir na TV" (fila do Tesseract Player do PC com EQ de 16 bandas na TV) | `packaging\webos\build-ipk.ps1 -AresDir F:\Tools\webos-cli\node_modules\.bin` → `dist\` |
+| Android 8+, Android TV, Fire TV | `TesseractEqualizer-<versão>-android.apk`: Tesseract Player com o EQ e os efeitos (C++ via NDK) + controle remoto do PC | `packaging\android\build-apk.ps1 -Sdk F:\Android\Sdk` → `dist\` |
+| TVs LG webOS | `TesseractEqualizer-<versão>-webos.ipk`: controle remoto do PC + "Ouvir na TV" (fila do Tesseract Player do PC com EQ de 16 bandas na TV) | `packaging\webos\build-ipk.ps1 -AresDir F:\Tools\webos-cli\node_modules\.bin` → `dist\` |
 
 O instalador do Windows instala para o usuário atual (sem administrador) ou para todos, cria
 atalhos, inicia opcionalmente com o Windows na bandeja, leva os runtimes do Qt e do MSVC e, na
@@ -82,7 +82,7 @@ certificado de código), então o SmartScreen pode alertar. O driver virtual é 
 ## Usando
 
 ### Interface
-Abra `EqualizerX.exe`. Ela inicia o serviço sozinha se for preciso. As telas:
+Abra `TesseractEqualizer.exe`. Ela inicia o serviço sozinha se for preciso. As telas:
 
 - **Painel:** estado do serviço, rota ativa e medidores de cada saída.
 - **Dispositivos:** entradas e saídas; escolha qual equalizar.
@@ -98,13 +98,13 @@ Abra `EqualizerX.exe`. Ela inicia o serviço sozinha se for preciso. As telas:
 - **Tesseract Player:** fila de músicas e vídeos (o áudio passa pelo EQ e por todas as saídas).
 - **Diagnóstico** e **Configurações**.
 
-Fechar a janela deixa o EqualizerX na **bandeja**, e o áudio (inclusive o player) continua. Pelo
+Fechar a janela deixa o Tesseract Equalizer na **bandeja**, e o áudio (inclusive o player) continua. Pelo
 menu da bandeja dá para abrir a **janela flutuante** ou sair.
 
 ### Linha de comando
-O `eqxctl` inicia o `EqualizerXService` se ele não estiver rodando. O log fica em
-`%LOCALAPPDATA%\Tesseract Studio\EqualizerX\logs\service.log` e as configurações em
-`%LOCALAPPDATA%\Tesseract Studio\EqualizerX\settings.json`.
+O `eqxctl` inicia o `TesseractEqualizerService` se ele não estiver rodando. O log fica em
+`%LOCALAPPDATA%\Tesseract Studio\Tesseract Equalizer\logs\service.log` e as configurações em
+`%LOCALAPPDATA%\Tesseract Studio\Tesseract Equalizer\settings.json`.
 
 ```bat
 eqxctl devices
@@ -128,6 +128,18 @@ medido em [documentation/performance.md](documentation/performance.md).
 - Identificadores e comentários de código em inglês; textos de interface e logs em português
 - A thread de áudio nunca aloca memória, nunca bloqueia e nunca chama o logger (especificação, §4.2)
 - Cada módulo é uma biblioteca CMake com alias `eqx::<modulo>` e testes em `tests/`
+
+## Nome e ícone
+
+O produto se chamava **EqualizerX** e passou a se chamar **Tesseract Equalizer**. Na primeira
+execução, as configurações de `%LOCALAPPDATA%\Tesseract Studio\EqualizerX` são copiadas para a
+pasta nova, e o instalador atualiza a instalação antiga no lugar (mesmo AppId). Identificadores
+internos continuam iguais: código `eqx::`, `eqxctl`, o endpoint IPC `EqualizerX.Service` e os
+IDs dos apps Android e webOS (`studio.tesseract.equalizerx`), para que as atualizações funcionem.
+
+O ícone (tesseract com um equalizador dentro, na paleta Dusty Blue Suede) é gerado por
+`resources/icons/make_icon.py`, que cria o PNG e o `.ico`; os ícones do Android e da webOS saem
+do mesmo desenho.
 
 ## Autoria
 

@@ -20,6 +20,11 @@ AppController* g_instance = nullptr;
 // Same projection as TesseractView.qml: rotate a 4D hypercube in the XW and YZ
 // planes, project 4D -> 3D -> 2D and draw its 32 edges.
 QPixmap renderTesseract(int size) {
+    // App icon artwork (resources/icons/make_icon.py, Dusty Blue Suede palette);
+    // the drawn tesseract below is only a fallback.
+    static const QPixmap art(QStringLiteral(":/qt/qml/EqualizerX/icons/tesseract_equalizer_256.png"));
+    if (!art.isNull())
+        return art.scaled(size, size, Qt::KeepAspectRatio, Qt::SmoothTransformation);
     QPixmap pixmap(size, size);
     pixmap.fill(Qt::transparent);
     QPainter p(&pixmap);
@@ -76,10 +81,10 @@ AppController::AppController(QObject* parent) : QObject(parent) {
         return;
 
     tray_ = std::make_unique<QSystemTrayIcon>(tesseractIcon());
-    tray_->setToolTip(QStringLiteral("EqualizerX — Tesseract Studio"));
+    tray_->setToolTip(QStringLiteral("Tesseract Equalizer — Tesseract Studio"));
 
     auto* menu = new QMenu();
-    menu->addAction(tr("Abrir EqualizerX"), this, &AppController::showRequested);
+    menu->addAction(tr("Abrir o Tesseract Equalizer"), this, &AppController::showRequested);
     menu->addAction(tr("Janela flutuante"), this, &AppController::miniRequested);
     menu->addSeparator();
     menu->addAction(tr("Fechar interface (o áudio continua)"), this,

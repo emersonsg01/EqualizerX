@@ -48,7 +48,7 @@ struct Settings {
     std::map<std::string, Preset> presets; // name -> preset
 };
 
-// %LOCALAPPDATA%\Tesseract Studio\EqualizerX\settings.json on Windows,
+// %LOCALAPPDATA%\Tesseract Studio\Tesseract Equalizer\settings.json on Windows,
 // ~/Library/Application Support/... on macOS, $XDG_CONFIG_HOME (~/.config)/... on Linux.
 [[nodiscard]] std::filesystem::path defaultSettingsPath();
 

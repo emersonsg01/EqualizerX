@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Builds the EqualizerX Android app (phone, tablet, Android TV and Fire TV) as a signed APK.
+  Builds the Tesseract Equalizer Android app (phone, tablet, Android TV and Fire TV) as a signed APK.
 
 .DESCRIPTION
   1. Points Gradle at the Android SDK (local.properties).
@@ -46,7 +46,7 @@ if (-not (Test-Path $props)) {
       "keyPassword=$password") | Set-Content $props -Encoding ascii
 }
 
-Write-Host "==> EqualizerX $version para Android: gradle assembleRelease" -ForegroundColor Cyan
+Write-Host "==> Tesseract Equalizer $version para Android: gradle assembleRelease" -ForegroundColor Cyan
 Push-Location $android
 try {
     & .\gradlew.bat --no-daemon assembleRelease
@@ -55,6 +55,6 @@ try {
 
 $apk = "$android\app\build\outputs\apk\release\app-release.apk"
 New-Item -ItemType Directory -Force "$root\dist" | Out-Null
-$out = "$root\dist\EqualizerX-$version-android.apk"
+$out = "$root\dist\TesseractEqualizer-$version-android.apk"
 Copy-Item $apk $out -Force
 Write-Host ("==> Pronto: {0} ({1:N1} MB)" -f $out, ((Get-Item $out).Length / 1MB)) -ForegroundColor Green

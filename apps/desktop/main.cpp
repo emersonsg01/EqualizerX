@@ -1,4 +1,4 @@
-// EqualizerX desktop UI. It is only a client of EqualizerXService: closing
+// Tesseract Equalizer desktop UI. It is only a client of TesseractEqualizerService: closing
 // this window (or quitting the UI) never stops audio processing.
 //
 // Developer options:

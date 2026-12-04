@@ -5,7 +5,9 @@
 
 namespace eqx::version {
 
-inline constexpr std::string_view kProductName = "@PROJECT_NAME@";
+inline constexpr std::string_view kProductName = "@EQX_PRODUCT_NAME@";
+inline constexpr std::string_view kAuthor = "@EQX_AUTHOR@";
+inline constexpr std::string_view kAuthorUrl = "@EQX_AUTHOR_URL@";
 inline constexpr std::string_view kCompanyName = "@EQX_COMPANY@";
 inline constexpr std::string_view kPlayerName = "@EQX_PLAYER_NAME@";
 inline constexpr std::string_view kVersion = "@PROJECT_VERSION@";

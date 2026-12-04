@@ -4,7 +4,7 @@
     "vendor": "Tesseract Studio",
     "type": "web",
     "main": "index.html",
-    "title": "EqualizerX",
+    "title": "Tesseract Equalizer",
     "icon": "icon.png",
     "largeIcon": "largeIcon.png",
     "bgColor": "#06090f",

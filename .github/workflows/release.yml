@@ -29,7 +29,7 @@ jobs:
         run: ./packaging/windows/build-installer.ps1 -QtDir "$env:QT_ROOT_DIR" -InnoDir "C:\Program Files (x86)\Inno Setup 6"
       - uses: actions/upload-artifact@v4
         with:
-          name: equalizerx-windows
+          name: tesseract-equalizer-windows
           path: dist/*.exe
 
   linux:
@@ -59,14 +59,14 @@ jobs:
           chmod +x linuxdeploy-x86_64.AppImage
           VERSION=$(grep -oP 'VERSION\s+\K[0-9]+\.[0-9]+\.[0-9]+' CMakeLists.txt | head -1)
           LINUXDEPLOY_OUTPUT_VERSION=$VERSION ./linuxdeploy-x86_64.AppImage --appdir AppDir \
-            --desktop-file AppDir/usr/share/applications/studio.tesseract.EqualizerX.desktop \
-            --icon-file AppDir/usr/share/icons/hicolor/256x256/apps/studio.tesseract.EqualizerX.png \
-            --executable AppDir/usr/bin/EqualizerXService \
+            --desktop-file AppDir/usr/share/applications/studio.tesseract.TesseractEqualizer.desktop \
+            --icon-file AppDir/usr/share/icons/hicolor/256x256/apps/studio.tesseract.TesseractEqualizer.png \
+            --executable AppDir/usr/bin/TesseractEqualizerService \
             --executable AppDir/usr/bin/eqxctl \
             --output appimage
       - uses: actions/upload-artifact@v4
         with:
-          name: equalizerx-linux
+          name: tesseract-equalizer-linux
           path: |
             build/linux-release/*.deb
             build/linux-release/*.tar.gz
@@ -85,11 +85,11 @@ jobs:
           cache: true
       - name: App icon (.icns)
         run: |
-          mkdir -p EqualizerX.iconset
+          mkdir -p TesseractEqualizer.iconset
           for s in 16 32 128 256 512; do
-            sips -z $s $s resources/icons/equalizerx.png --out EqualizerX.iconset/icon_${s}x${s}.png >/dev/null
+            sips -z $s $s resources/icons/tesseract_equalizer.png --out TesseractEqualizer.iconset/icon_${s}x${s}.png >/dev/null
           done
-          iconutil -c icns EqualizerX.iconset -o resources/icons/equalizerx.icns
+          iconutil -c icns TesseractEqualizer.iconset -o resources/icons/tesseract_equalizer.icns
       - name: Build
         run: |
           cmake --preset macos-release -DCMAKE_PREFIX_PATH="$QT_ROOT_DIR" -DEQX_BUILD_TESTS=OFF
@@ -98,7 +98,7 @@ jobs:
         run: cd build/macos-release && cpack
       - uses: actions/upload-artifact@v4
         with:
-          name: equalizerx-macos
+          name: tesseract-equalizer-macos
           path: build/macos-release/*.dmg
 
   publish:

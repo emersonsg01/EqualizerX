@@ -54,9 +54,9 @@ std::filesystem::path hostExecutable() {
 #ifdef _WIN32
     wchar_t buffer[MAX_PATH * 2];
     const DWORD n = GetModuleFileNameW(nullptr, buffer, static_cast<DWORD>(std::size(buffer)));
-    return std::filesystem::path(std::wstring(buffer, n)).parent_path() / L"EqualizerXPluginHost.exe";
+    return std::filesystem::path(std::wstring(buffer, n)).parent_path() / L"TesseractEqualizerPluginHost.exe";
 #else
-    return "EqualizerXPluginHost";
+    return "TesseractEqualizerPluginHost";
 #endif
 }
 

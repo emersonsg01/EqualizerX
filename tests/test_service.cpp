@@ -34,7 +34,7 @@ TEST(ServiceCommands, PingReturnsPong) {
 TEST(ServiceCommands, VersionNamesProductAndStudio) {
     Service service = makeService();
     const std::string version = service.handleCommand("VERSION");
-    EXPECT_NE(version.find("EqualizerX"), std::string::npos);
+    EXPECT_NE(version.find("Tesseract Equalizer"), std::string::npos);
     EXPECT_NE(version.find("Tesseract Studio"), std::string::npos);
     EXPECT_NE(version.find(std::string(eqx::version::kVersion)), std::string::npos);
 }

@@ -13,7 +13,7 @@
 
 namespace eqx::plugins {
 
-// Where EqualizerXPluginHost lives (default: next to the running executable).
+// Where TesseractEqualizerPluginHost lives (default: next to the running executable).
 void setHostExecutable(std::filesystem::path path);
 [[nodiscard]] std::filesystem::path hostExecutable();
 

@@ -186,7 +186,7 @@ atrás. O par estéreo vira dois alto-falantes virtuais em ±`width` ao redor de
 | `balance` | −1 a 1 | 0 |
 
 ## Plugins VST3
-`plugin1` e `plugin2` recebem efeitos VST3. Cada um roda num `EqualizerXPluginHost` separado; o
+`plugin1` e `plugin2` recebem efeitos VST3. Cada um roda num `TesseractEqualizerPluginHost` separado; o
 áudio vai e volta por memória compartilhada dentro de um prazo de 75% do bloco. Se o plugin
 atrasar, travar ou fechar, o bloco segue sem ele (o som não para) e o serviço reinicia o host com o
 último estado (até 3 vezes por minuto). Parâmetros: `enabled` e `mix` (seco ↔ processado).

@@ -40,6 +40,8 @@ qt_add_qml_module(EqualizerX
         qml/pages/DiagnosticsPage.qml
         qml/pages/SettingsPage.qml
         qml/MiniWindow.qml
+    RESOURCES
+        icons/tesseract_equalizer_256.png
     SOURCES
         app_controller.cpp
         app_controller.hpp
@@ -47,6 +49,7 @@ qt_add_qml_module(EqualizerX
         service_client.hpp)
 
 set_target_properties(EqualizerX PROPERTIES
+    OUTPUT_NAME TesseractEqualizer
     WIN32_EXECUTABLE ON
     MACOSX_BUNDLE ON
     MACOSX_BUNDLE_GUI_IDENTIFIER "studio.tesseract.equalizerx"
@@ -67,16 +70,16 @@ if(MSVC)
     target_compile_options(EqualizerX PRIVATE /external:anglebrackets /external:W0 /wd4702)
 endif()
 
-eqx_add_windows_resources(EqualizerX "EqualizerX")
+eqx_add_windows_resources(EqualizerX "Tesseract Equalizer")
 if(APPLE)
-    set_target_properties(EqualizerX PROPERTIES MACOSX_BUNDLE_BUNDLE_NAME "EqualizerX"
-                                                MACOSX_BUNDLE_COPYRIGHT "Tesseract Studio")
-    # equalizerx.icns is generated from equalizerx.png by the release workflow (iconutil).
-    set(_eqx_icns "${PROJECT_SOURCE_DIR}/resources/icons/equalizerx.icns")
+    set_target_properties(EqualizerX PROPERTIES MACOSX_BUNDLE_BUNDLE_NAME "Tesseract Equalizer"
+                                                MACOSX_BUNDLE_COPYRIGHT "${EQX_AUTHOR}")
+    # tesseract_equalizer.icns is generated from tesseract_equalizer.png by the release workflow (iconutil).
+    set(_eqx_icns "${PROJECT_SOURCE_DIR}/resources/icons/tesseract_equalizer.icns")
     if(EXISTS "${_eqx_icns}")
         set_source_files_properties("${_eqx_icns}" PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
         target_sources(EqualizerX PRIVATE "${_eqx_icns}")
-        set_target_properties(EqualizerX PROPERTIES MACOSX_BUNDLE_ICON_FILE equalizerx.icns)
+        set_target_properties(EqualizerX PROPERTIES MACOSX_BUNDLE_ICON_FILE tesseract_equalizer.icns)
     endif()
 endif()
 
