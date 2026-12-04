@@ -29,7 +29,9 @@ VersionInfoCompany=Tesseract Studio
 VersionInfoProductName=Tesseract Equalizer
 VersionInfoDescription=Instalador do Tesseract Equalizer
 VersionInfoCopyright=(C) Tesseract Studio / Emerson de Souza Gonçalves
-DefaultDirName={autopf}\Tesseract Studio\Tesseract Equalizer
+; Pasta própria: "{autopf}\Tesseract Studio" é a pasta do launcher Tesseract Studio, que o
+; instalador dele apaga inteira ao atualizar ou desinstalar.
+DefaultDirName={autopf}\Tesseract Equalizer
 DefaultGroupName=Tesseract Equalizer
 DisableProgramGroupPage=yes
 ; Per-user install by default (no administrator needed); the user may choose all users.
