@@ -4,6 +4,7 @@
 #include "eqx/effects/bass_enhancer.hpp"
 #include "eqx/effects/loudness.hpp"
 #include "eqx/effects/surround.hpp"
+#include "eqx/effects/sync_delay.hpp"
 #include "eqx/effects/treble_enhancer.hpp"
 
 #include <gtest/gtest.h>
@@ -236,4 +237,57 @@ TEST(Surround, NonStereoBlocksPassThrough) {
     processInBlocks(surround, buffer);
     for (int i = 0; i < buffer.numSamples(); ++i)
         ASSERT_EQ(buffer.channel(0)[i], original.channel(0)[i]);
+}
+
+// ---------------------------------------------------------------- Sync delay
+
+namespace {
+
+int firstNonZero(const dsp::AudioBuffer& b, int channel = 0) {
+    for (int i = 0; i < b.numSamples(); ++i)
+        if (std::abs(b.channel(channel)[i]) > 1e-3f)
+            return i;
+    return -1;
+}
+
+} // namespace
+
+TEST(SyncDelay, ZeroDelayIsTransparent) {
+    effects::SyncDelay delay;
+    delay.prepare(testSpec());
+    auto buffer = makeSine(440.0, 0.5f, 0.1);
+    const auto original = makeSine(440.0, 0.5f, 0.1);
+    processInBlocks(delay, buffer);
+    for (int i = 0; i < buffer.numSamples(); ++i)
+        ASSERT_EQ(buffer.channel(0)[i], original.channel(0)[i]);
+}
+
+TEST(SyncDelay, DelaysByTheRequestedTime) {
+    effects::SyncDelay delay;
+    delay.delay.set(25.0f); // 25 ms = 1200 samples at 48 kHz
+    delay.prepare(testSpec());
+
+    dsp::AudioBuffer impulse(2, 4800);
+    impulse.channel(0)[100] = 1.0f;
+    impulse.channel(1)[100] = 1.0f;
+    processInBlocks(delay, impulse);
+    EXPECT_EQ(firstNonZero(impulse, 0), 1300);
+    EXPECT_EQ(firstNonZero(impulse, 1), 1300);
+}
+
+TEST(SyncDelay, ChangingTheDelayWhilePlayingDoesNotClick) {
+    effects::SyncDelay delay;
+    delay.prepare(testSpec());
+    auto buffer = makeSine(200.0, 0.5f, 1.0);
+    const auto all = buffer.block();
+    for (int start = 0; start < all.numSamples(); start += kBlockSize) {
+        if (start == 24000)
+            delay.delay.set(300.0f); // jump while audio flows
+        delay.process(all.slice(start, std::min(kBlockSize, all.numSamples() - start)));
+    }
+    // A 200 Hz, 0.5 sine moves at most ~0.013 per sample; a hard jump would be ~1.0.
+    float maxStep = 0.0f;
+    for (int i = 1; i < buffer.numSamples(); ++i)
+        maxStep = std::max(maxStep, std::abs(buffer.channel(0)[i] - buffer.channel(0)[i - 1]));
+    EXPECT_LT(maxStep, 0.05f);
 }

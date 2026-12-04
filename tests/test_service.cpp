@@ -63,7 +63,7 @@ TEST(ServiceCommands, ShutdownSetsFlag) {
 TEST(ServiceCommands, DevicesListsEveryDevice) {
     Service service = makeService();
     const std::string devices = service.handleCommand("devices");
-    EXPECT_TRUE(startsWith(devices, "OK 4")) << devices;
+    EXPECT_TRUE(startsWith(devices, "OK 6")) << devices;
     EXPECT_NE(devices.find("Null Output A (padrao)"), std::string::npos) << devices;
     EXPECT_NE(devices.find("null:capture:0"), std::string::npos) << devices;
 }
@@ -119,7 +119,10 @@ TEST(ServiceCommands, JsonVariantsForTheDesktopUi) {
     ASSERT_TRUE(startsWith(service.handleCommand("ROUTE START tone:440 0"), "OK"));
     std::this_thread::sleep_for(100ms);
     const std::string route = service.handleCommand("ROUTE STATUS JSON");
-    EXPECT_TRUE(startsWith(route, "OK {\"active\":true,\"source\":\"tone:440\"")) << route;
+    EXPECT_TRUE(startsWith(route, "OK {\"active\":true,\"masterGainDb\":0.0,\"masterMute\":false,"
+                                  "\"source\":\"tone:440\""))
+        << route;
+    EXPECT_NE(route.find("\"channelGainDb\":[0.0,0.0]"), std::string::npos) << route;
     EXPECT_NE(route.find("\"name\":\"Null Output A\",\"running\":true"), std::string::npos) << route;
 
     const std::string params = service.handleCommand("PARAMS 0 JSON");

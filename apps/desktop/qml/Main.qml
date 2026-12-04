@@ -1,4 +1,4 @@
-import QtQuick
+﻿import QtQuick
 import QtQuick.Controls
 import QtQuick.Controls.Material
 import QtQuick.Layouts
@@ -22,8 +22,13 @@ ApplicationWindow {
         { title: qsTr("Painel"), glyph: "◈" },
         { title: qsTr("Dispositivos"), glyph: "▤" },
         { title: qsTr("Roteamento"), glyph: "⇶" },
+        { title: qsTr("Mixer"), glyph: "☰" },
         { title: qsTr("Equalizador"), glyph: "≋" },
         { title: qsTr("Efeitos"), glyph: "✦" },
+        { title: qsTr("Espacial"), glyph: "◎" },
+        { title: qsTr("Plugins"), glyph: "⧉" },
+        { title: qsTr("Visualizador"), glyph: "∿" },
+        { title: qsTr("Presets"), glyph: "★" },
         { title: qsTr("Tesseract Player"), glyph: "▶" },
         { title: qsTr("Diagnóstico"), glyph: "⌁" },
         { title: qsTr("Configurações"), glyph: "⚙" }
@@ -125,13 +130,13 @@ ApplicationWindow {
                     Item { Layout.fillWidth: true }
 
                     Label {
-                        visible: stack.currentIndex === 3 || stack.currentIndex === 4
+                        visible: stack.currentIndex >= 4 && stack.currentIndex <= 9 // pages that edit one device
                         text: qsTr("Editando")
                         color: Theme.textMuted
                         font.pixelSize: 12
                     }
                     ComboBox {
-                        visible: stack.currentIndex === 3 || stack.currentIndex === 4
+                        visible: stack.currentIndex >= 4 && stack.currentIndex <= 9 // pages that edit one device
                         Layout.preferredWidth: 340
                         model: window.renderDevices
                         textRole: "name"
@@ -176,13 +181,14 @@ ApplicationWindow {
                 DevicesPage {
                     service: service
                     selectedDevice: window.selectedDevice
-                    onEditDevice: (id) => { window.selectedDevice = id; stack.currentIndex = 3 }
+                    onEditDevice: (id) => { window.selectedDevice = id; stack.currentIndex = 4 }
                 }
                 RoutingPage {
                     service: service
                     renderDevices: window.renderDevices
                     captureDevices: window.captureDevices
                 }
+                MixerPage { service: service }
                 EqualizerPage {
                     service: service
                     device: window.selectedDevice
@@ -191,7 +197,25 @@ ApplicationWindow {
                     service: service
                     device: window.selectedDevice
                 }
-                PlayerPage {}
+                SpatialPage {
+                    service: service
+                    device: window.selectedDevice
+                }
+                PluginsPage {
+                    service: service
+                    device: window.selectedDevice
+                }
+                VisualizerPage {
+                    service: service
+                    device: window.selectedDevice
+                    deviceName: window.selectedDeviceInfo ? window.selectedDeviceInfo.name : ""
+                }
+                PresetsPage {
+                    service: service
+                    device: window.selectedDevice
+                    deviceName: window.selectedDeviceInfo ? window.selectedDeviceInfo.name : ""
+                }
+                PlayerPage { service: service }
                 DiagnosticsPage { service: service }
                 SettingsPage { service: service }
             }

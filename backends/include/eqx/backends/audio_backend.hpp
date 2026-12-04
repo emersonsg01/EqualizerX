@@ -6,6 +6,7 @@
 
 #include "eqx/dsp/audio_block.hpp"
 
+#include <cstdint>
 #include <functional>
 #include <memory>
 #include <mutex>
@@ -33,7 +34,18 @@ struct DeviceInfo {
 struct StreamFormat {
     double sampleRate = 0.0;
     int channels = 0;
-    int bufferFrames = 0; // maximum frames per callback
+    int bufferFrames = 0;  // maximum frames per callback (device buffer size)
+    int periodFrames = 0;  // typical frames per callback (device period)
+    int latencyFrames = 0; // device-reported latency of the stream (driver + buffer),
+                           // excluding what the device itself adds (Bluetooth, TV processing)
+};
+
+// A program that plays (or could play) audio, for per-application capture.
+struct AudioApplication {
+    std::uint32_t processId = 0;
+    std::string processName; // e.g. "chrome.exe"
+    std::string windowTitle; // main window title, if any
+    bool playing = false;    // has an active audio session right now
 };
 
 // Called on the stream's real-time thread: no allocation, locks or I/O.
@@ -67,6 +79,21 @@ public:
     [[nodiscard]] virtual std::unique_ptr<AudioStream>
     openCapture(const std::string& deviceId, bool loopback, CaptureCallback callback,
                 std::string& error) = 0;
+
+    // Programs with audio sessions and visible windows (for choosing a source).
+    [[nodiscard]] virtual std::vector<AudioApplication> applications() { return {}; }
+
+    // Captures the audio a process tree plays, on whatever device it plays to.
+    // includeTree = true: only that process and its children.
+    // includeTree = false: every process EXCEPT that tree (e.g. "all system audio
+    // but the EqualizerX itself").
+    [[nodiscard]] virtual std::unique_ptr<AudioStream>
+    openProcessCapture(std::uint32_t processId, bool includeTree, CaptureCallback callback,
+                       std::string& error) {
+        (void)processId, (void)includeTree, (void)callback;
+        error = "captura por programa nao suportada neste sistema";
+        return nullptr;
+    }
 };
 
 // Native backend for this platform (WASAPI on Windows). Falls back to Null.
@@ -84,9 +111,11 @@ private:
     std::vector<std::string> disconnected_;
 };
 
-// Virtual devices driven by timers. Devices:
-//   null:render:0 / null:render:1 (48 kHz stereo), null:render:2 (44.1 kHz),
-//   null:capture:0 (48 kHz stereo, produces a 1 kHz sine at -6 dBFS).
+// Virtual devices driven by timers. Devices (in this order):
+//   0 null:render:0 / 1 null:render:1 (48 kHz stereo), 2 null:render:2 (44.1 kHz stereo),
+//   3 null:capture:0 (48 kHz stereo, produces a 1 kHz sine at -6 dBFS),
+//   4 null:render:3 (96 kHz 5.1), 5 null:render:4 (48 kHz stereo whose clock runs
+//   0.1 % fast, to exercise drift correction).
 [[nodiscard]] std::unique_ptr<AudioBackend>
 createNullBackend(std::shared_ptr<NullDeviceControl> control = nullptr);
 

@@ -9,6 +9,7 @@
 #include <atomic>
 #include <chrono>
 #include <csignal>
+#include <filesystem>
 #include <cstdio>
 #include <string>
 #include <string_view>
@@ -25,6 +26,9 @@ void printUsage() {
                 "  --endpoint <nome>   Nome do endpoint IPC (padrao: %s)\n"
                 "  --log-file <arq>    Grava o log tambem neste arquivo\n"
                 "  --null-audio        Usa dispositivos virtuais de teste (sem audio real)\n"
+                "  --settings <arq>    Arquivo de configuracoes (padrao: pasta do usuario)\n"
+                "  --no-settings       Nao carrega nem salva configuracoes\n"
+                "  --no-restore        Nao retoma a ultima rota ao iniciar\n"
                 "  --verbose           Log detalhado (debug)\n"
                 "  --version           Mostra a versao\n"
                 "  --help              Mostra esta ajuda\n",
@@ -38,6 +42,9 @@ int main(int argc, char** argv) {
 
     std::string endpoint(ipc::kServiceEndpoint);
     bool nullAudio = false;
+    bool useSettings = true;
+    bool restoreRoute = true;
+    std::filesystem::path settingsPath = audio::defaultSettingsPath();
 
     for (int i = 1; i < argc; ++i) {
         const std::string_view arg = argv[i];
@@ -55,6 +62,12 @@ int main(int argc, char** argv) {
             log::setLevel(log::Level::Debug);
         } else if (arg == "--null-audio") {
             nullAudio = true;
+        } else if (arg == "--settings" && i + 1 < argc) {
+            settingsPath = argv[++i];
+        } else if (arg == "--no-settings") {
+            useSettings = false;
+        } else if (arg == "--no-restore") {
+            restoreRoute = false;
         } else if (arg == "--endpoint" && i + 1 < argc) {
             endpoint = argv[++i];
         } else if (arg == "--log-file" && i + 1 < argc) {
@@ -95,6 +108,15 @@ int main(int argc, char** argv) {
 
     log::info("{} Service {} iniciado ({}) - endpoint {}, audio {}", version::kProductName,
               version::kVersion, version::kCompanyName, endpoint, svc.engine().backendName());
+
+    // Test devices (--null-audio) never touch the user's real settings.
+    if (useSettings && !nullAudio) {
+        std::string error;
+        svc.engine().enablePersistence(settingsPath, error);
+        svc.enableRemote(std::filesystem::path(settingsPath).parent_path() / "remote.json");
+        if (restoreRoute)
+            svc.engine().restoreSavedRoute(error);
+    }
 
     while (!g_stopRequested.load() && !svc.shutdownRequested())
         std::this_thread::sleep_for(std::chrono::milliseconds(100));

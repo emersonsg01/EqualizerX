@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1920, height=1080">
+<title>EqualizerX</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header>
+  <img src="largeIcon.png" alt="" class="logo">
+  <div class="brand"><b>EqualizerX</b><small>TESSERACT STUDIO</small></div>
+  <nav id="tabs" hidden>
+    <button class="focusable tab" data-tab="control">Controle do PC</button>
+    <button class="focusable tab" data-tab="listen">Ouvir na TV</button>
+    <button class="focusable tab" data-tab="eq">Equalizador da TV</button>
+  </nav>
+  <div id="pcname" class="muted"></div>
+</header>
+
+<main>
+  <!-- Connect / pair -->
+  <section id="connect" class="screen">
+    <div class="card wide">
+      <h2>Conectar ao EqualizerX do PC</h2>
+      <p class="muted">No PC: EqualizerX &gt; Configurações &gt; Controle remoto. Ligue e anote o endereço mostrado.</p>
+      <label>Endereço do PC <input id="host" class="focusable" placeholder="192.168.0.10" inputmode="decimal"></label>
+      <button id="connectBtn" class="focusable primary">Conectar</button>
+      <div id="pairBox" hidden>
+        <p>Toque em <b>“Parear um aparelho”</b> no PC e digite o código de 6 dígitos:</p>
+        <label>Código <input id="code" class="focusable" maxlength="6" inputmode="numeric"></label>
+        <button id="pairBtn" class="focusable primary">Parear</button>
+      </div>
+      <p id="connectMsg" class="error"></p>
+    </div>
+  </section>
+
+  <!-- Control the PC -->
+  <section id="control" class="screen" hidden>
+    <div class="grid">
+      <div class="card">
+        <h2>Volume geral</h2>
+        <div class="slider focusable" data-cmd="SET master gain" data-min="-60" data-max="12" data-step="1" id="master"></div>
+        <button class="focusable" id="muteBtn">Mudo</button>
+      </div>
+      <div class="card">
+        <h2>Tesseract Player do PC</h2>
+        <p id="pcTrack" class="track">Nada tocando</p>
+        <div class="row">
+          <button class="focusable" data-send="PLAYER PREV">⏮</button>
+          <button class="focusable primary" id="pcPlay">▶</button>
+          <button class="focusable" data-send="PLAYER NEXT">⏭</button>
+        </div>
+      </div>
+      <div class="card span2">
+        <h2>Rota <span id="routeSource" class="muted"></span></h2>
+        <div id="outputs"></div>
+        <p class="muted">Preset em todas as saídas:</p>
+        <div id="presets" class="row wrap"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Listen on the TV -->
+  <section id="listen" class="screen" hidden>
+    <div class="grid">
+      <div class="card">
+        <h2>Tocando na TV</h2>
+        <p id="tvTrack" class="track">Escolha uma faixa da fila do PC</p>
+        <div class="progress"><div id="tvProgress"></div></div>
+        <p id="tvTime" class="muted mono">0:00 / 0:00</p>
+        <div class="row">
+          <button class="focusable" id="tvPrev">⏮</button>
+          <button class="focusable primary" id="tvPlay">▶</button>
+          <button class="focusable" id="tvNext">⏭</button>
+          <button class="focusable" id="tvBack10">−10 s</button>
+          <button class="focusable" id="tvFwd10">+10 s</button>
+        </div>
+        <p class="muted">O som sai pela TV com o equalizador da TV. As músicas vêm da fila do Tesseract Player do PC.</p>
+      </div>
+      <div class="card">
+        <h2>Fila do PC</h2>
+        <div id="queue" class="list"></div>
+      </div>
+    </div>
+    <audio id="audio" crossorigin="anonymous" preload="auto"></audio>
+  </section>
+
+  <!-- TV equalizer -->
+  <section id="eq" class="screen" hidden>
+    <div class="card wide">
+      <h2>Equalizador da TV <span class="muted">(setas ↑↓ ajustam, ←→ escolhem a banda)</span></h2>
+      <div id="bands" class="bands"></div>
+      <div id="tvPresets" class="row wrap"></div>
+      <div class="row wrap">
+        <button class="focusable toggle" data-effect="bass">Bass Boost</button>
+        <button class="focusable toggle" data-effect="compressor">Compressor (noite)</button>
+        <button class="focusable toggle" data-effect="wide">Estéreo amplo</button>
+      </div>
+    </div>
+  </section>
+</main>
+<footer class="muted">OK seleciona · ←↑→↓ navegam · VOLTAR retorna</footer>
+<script src="app.js"></script>
+</body>
+</html>

@@ -16,12 +16,15 @@ Todos os efeitos são C++ nativo, em tempo real e independentes por dispositivo 
 | Intensificador de Agudos | `treble_enhancer` | [treble_enhancer.hpp](../effects/include/eqx/effects/treble_enhancer.hpp) |
 | Loudness | `loudness` | [loudness.hpp](../effects/include/eqx/effects/loudness.hpp) |
 | Surround | `surround` | [surround.hpp](../effects/include/eqx/effects/surround.hpp) |
+| Espacial (HRTF / binaural) | `spatial` | [spatial.hpp](../effects/include/eqx/effects/spatial.hpp) |
+| Compressor | `compressor` | [dynamics.hpp](../effects/include/eqx/effects/dynamics.hpp) |
+| Limitador | `limiter` | [dynamics.hpp](../effects/include/eqx/effects/dynamics.hpp) |
 | Crossover | `crossover` | [crossover.hpp](../effects/include/eqx/effects/crossover.hpp) |
 
 ## Cadeia por dispositivo
 Cada dispositivo de saída tem sua própria cadeia, independente das outras:
 
-`eq → bass_boost → bass_enhancer → treble_enhancer → loudness → surround → output → medidor`
+`eq → bass_boost → bass_enhancer → treble_enhancer → loudness → surround → spatial → plugin1 → plugin2 → compressor → output → channels → limiter → sync → master → medidor`
 
 Todos os efeitos começam desligados, exceto `eq` (plano) e `output`. Com essa configuração, a
 cadeia padrão é transparente. O crossover tem várias saídas e será ligado pelo Routing Engine
@@ -140,3 +143,50 @@ envia para dispositivos ou canais diferentes.
 ## Melhorias previstas
 - Oversampling nos intensificadores, para reduzir aliasing dos harmônicos em taxas de 44,1 e 48 kHz.
 - Inclinações LR2 e LR8 no crossover, além de ganho, atraso e polaridade por banda.
+
+## Compressor
+Compressor *feed-forward* com detector de pico ligado entre canais (a imagem estéreo não se desloca)
+e joelho suave quadrático.
+
+| Parâmetro | Faixa | Padrão |
+|---|---|---|
+| `threshold` | −60 a 0 dB | −18 dB |
+| `ratio` | 1:1 a 20:1 | 4:1 |
+| `attack` | 0,1–100 ms | 10 ms |
+| `release` | 10–1000 ms | 150 ms |
+| `knee` | 0–12 dB | 6 dB |
+| `makeup` | 0–24 dB | 0 dB |
+
+## Limitador
+Limitador *brickwall* com antecipação (*look-ahead*) de 1,5 ms: o ganho já está reduzido quando o
+pico sai, então a saída nunca passa do teto. Fica depois do volume da saída e dos canais, para pegar
+qualquer ganho adicionado antes. Quando ligado, acrescenta 1,5 ms de atraso.
+
+| Parâmetro | Faixa | Padrão |
+|---|---|---|
+| `ceiling` | −12 a 0 dBFS | −1 dBFS |
+| `release` | 10–1000 ms | 100 ms |
+
+## Espacial
+Modelo de cabeça esférica (Brown & Duda): atraso interaural de Woodworth e filtro de sombra da
+cabeça por ouvido, mais um entalhe de pina que sobe com a altura e um corte de agudos para fontes
+atrás. O par estéreo vira dois alto-falantes virtuais em ±`width` ao redor de `azimuth`. Fontes
+5.1/7.1 em fones estéreo são virtualizadas canal a canal (FL/FR ±width, C 0°, BL/BR ±110° ou
+±150° no 7.1, SL/SR ±90°; LFE nos dois ouvidos). A sala é uma rede de 4 linhas de atraso
+(Householder) com amortecimento.
+
+| Parâmetro | Faixa | Padrão |
+|---|---|---|
+| `binaural` | 0/1 | 1 |
+| `width` | 10–90° | 30° |
+| `azimuth` | −180 a 180° | 0° |
+| `elevation` | −40 a 60° | 0° |
+| `distance` | 0,5–20 m | 1 m |
+| `room` / `room_size` / `damping` | 0–1 | 0,2 / 0,4 / 0,5 |
+| `balance` | −1 a 1 | 0 |
+
+## Plugins VST3
+`plugin1` e `plugin2` recebem efeitos VST3. Cada um roda num `EqualizerXPluginHost` separado; o
+áudio vai e volta por memória compartilhada dentro de um prazo de 75% do bloco. Se o plugin
+atrasar, travar ou fechar, o bloco segue sem ele (o som não para) e o serviço reinicia o host com o
+último estado (até 3 vezes por minuto). Parâmetros: `enabled` e `mix` (seco ↔ processado).

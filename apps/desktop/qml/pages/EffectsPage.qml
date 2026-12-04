@@ -43,7 +43,7 @@ ScrollView {
             Layout.rightMargin: 28
             Layout.fillWidth: true
             wrapMode: Text.Wrap
-            text: qsTr("Ordem do processamento: Equalizador → Bass Boost → Graves → Agudos → Loudness → Surround → Saída. Ligar e desligar é suave, sem estalos.")
+            text: qsTr("Ordem do processamento: Equalizador → Bass Boost → Graves → Agudos → Loudness → Surround → Espacial → Plugins → Compressor → Saída → Limitador. Ligar e desligar é suave, sem estalos.")
             color: Theme.textMuted
         }
 
@@ -117,6 +117,26 @@ ScrollView {
                 ParamSlider { service: page.service; device: page.device; path: "surround.width"; label: qsTr("Largura"); from: 0; to: 2; scale: 100; unit: "%"; decimals: 0 }
                 ParamSlider { service: page.service; device: page.device; path: "surround.depth"; label: qsTr("Ambiência"); from: 0; to: 1; scale: 100; unit: "%"; decimals: 0 }
                 ParamSlider { service: page.service; device: page.device; path: "surround.delay"; label: qsTr("Atraso"); from: 5; to: 30; stepSize: 0.5; unit: "ms" }
+            }
+
+            EffectCard {
+                effect: "compressor"
+                title: qsTr("Compressor")
+                subtitle: qsTr("Reduz a diferença entre trechos altos e baixos")
+                ParamSlider { service: page.service; device: page.device; path: "compressor.threshold"; label: qsTr("Limiar"); from: -60; to: 0; stepSize: 0.5; unit: "dB" }
+                ParamSlider { service: page.service; device: page.device; path: "compressor.ratio"; label: qsTr("Razão"); from: 1; to: 20; stepSize: 0.1; unit: ":1"; decimals: 1 }
+                ParamSlider { service: page.service; device: page.device; path: "compressor.attack"; label: qsTr("Ataque"); from: 0.1; to: 100; stepSize: 0.1; unit: "ms"; decimals: 1 }
+                ParamSlider { service: page.service; device: page.device; path: "compressor.release"; label: qsTr("Liberação"); from: 10; to: 1000; stepSize: 5; unit: "ms"; decimals: 0 }
+                ParamSlider { service: page.service; device: page.device; path: "compressor.knee"; label: qsTr("Joelho"); from: 0; to: 12; stepSize: 0.5; unit: "dB" }
+                ParamSlider { service: page.service; device: page.device; path: "compressor.makeup"; label: qsTr("Ganho de compensação"); from: 0; to: 24; stepSize: 0.5; unit: "dB" }
+            }
+
+            EffectCard {
+                effect: "limiter"
+                title: qsTr("Limitador")
+                subtitle: qsTr("Teto absoluto: o som nunca passa deste nível (antecipação de 1,5 ms)")
+                ParamSlider { service: page.service; device: page.device; path: "limiter.ceiling"; label: qsTr("Teto"); from: -12; to: 0; stepSize: 0.1; unit: "dBFS"; decimals: 1 }
+                ParamSlider { service: page.service; device: page.device; path: "limiter.release"; label: qsTr("Liberação"); from: 10; to: 1000; stepSize: 5; unit: "ms"; decimals: 0 }
             }
 
             Card {

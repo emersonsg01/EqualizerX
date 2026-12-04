@@ -36,9 +36,15 @@ const std::vector<DeviceInfo>& nullDevices() {
         {"null:render:1", "Null Output B", Direction::Render, false, 2, 48000.0},
         {"null:render:2", "Null Output 44k", Direction::Render, false, 2, 44100.0},
         {"null:capture:0", "Null Input (1 kHz)", Direction::Capture, true, 2, 48000.0},
+        {"null:render:3", "Null 5.1 96k", Direction::Render, false, 6, 96000.0},
+        {"null:render:4", "Null Drift +1000 ppm", Direction::Render, false, 2, 48000.0},
     };
     return devices;
 }
+
+// Real devices never run at exactly their nominal rate. This one consumes audio
+// 0.1 % faster than it claims, to exercise clock-drift correction.
+double clockFactor(const std::string& id) { return id == "null:render:4" ? 1.001 : 1.0; }
 
 const DeviceInfo* findDevice(const std::string& id) {
     for (const auto& d : nullDevices()) {
@@ -59,6 +65,8 @@ public:
         format_.sampleRate = device.sampleRate;
         format_.channels = device.channels;
         format_.bufferFrames = static_cast<int>(device.sampleRate / 100.0);
+        format_.periodFrames = format_.bufferFrames;
+        format_.latencyFrames = format_.bufferFrames;
         buffer_.setSize(format_.channels, format_.bufferFrames);
     }
 
@@ -100,7 +108,8 @@ private:
 #endif
         using clock = std::chrono::steady_clock;
         auto next = clock::now();
-        const auto period = std::chrono::microseconds(10000);
+        const auto period = std::chrono::duration_cast<clock::duration>(
+            std::chrono::duration<double, std::micro>(10000.0 / clockFactor(deviceId_)));
         const double increment = 2.0 * dsp::kPi * 1000.0 / format_.sampleRate;
 
         while (running_.load()) {
@@ -180,6 +189,25 @@ public:
         }
         return std::make_unique<NullStream>(*device, !loopback, nullptr, std::move(callback),
                                             control_);
+    }
+
+    // Simulated programs: pid 4242 plays a 1 kHz tone (like null:capture:0).
+    std::vector<AudioApplication> applications() override {
+        return {{4242, "NullPlayer.exe", "Null Player - Musica", true},
+                {4343, "NullEditor.exe", "Null Editor", false}};
+    }
+
+    std::unique_ptr<AudioStream> openProcessCapture(std::uint32_t processId, bool includeTree,
+                                                    CaptureCallback callback,
+                                                    std::string& error) override {
+        if (includeTree && processId != 4242 && processId != 4343) {
+            error = std::format("programa nao encontrado (pid {})", processId);
+            return nullptr;
+        }
+        static const DeviceInfo process{"null:process", "Null process", Direction::Capture, false, 2, 48000.0};
+        // "system" (exclude tree) and the player produce the tone; the editor is silent.
+        const bool tone = !includeTree || processId == 4242;
+        return std::make_unique<NullStream>(process, tone, nullptr, std::move(callback), nullptr);
     }
 
 private:

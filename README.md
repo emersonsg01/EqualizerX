@@ -4,60 +4,64 @@
 Windows, macOS e Linux, desenvolvida pela **Tesseract Studio**. O player multimídia embutido
 se chama **Tesseract Player**.
 
-> Status: **Fase 02 — Audio Core**. O serviço já toca uma fonte (tom, microfone ou loopback) em
-> várias saídas reais ao mesmo tempo, com EQ de 16 bandas e efeitos independentes por
-> dispositivo, via WASAPI no Windows. Os backends de macOS e Linux chegam na Fase 03.
+> Status: **Core Edition completa no Windows (Fases 01–10)**. Uma fonte (sistema, um programa,
+> loopback, microfone ou o Tesseract Player) toca em várias saídas ao mesmo tempo, cada uma com
+> EQ de 16 bandas, efeitos, áudio espacial, plugins VST3 isolados, volume por canal e sincronia
+> própria. As configurações ficam salvas e a rota volta sozinha. No Linux e no macOS o núcleo
+> compila e os pacotes são gerados, mas o áudio real depende dos backends PipeWire e Core Audio.
 > A especificação completa está em `Tesseract_Audio_Especificacao_Tecnica_Arquitetura.pdf` (v1.0).
 
 ## Arquitetura
 
 A interface e o processamento de áudio são processos separados. Fechar a janela **não**
-interrompe o áudio.
+interrompe o áudio. Cada plugin VST3 roda num terceiro processo, isolado.
 
 ```
 EqualizerX (Qt/QML) ──IPC──▶ EqualizerXService ──▶ Audio Core / DSP / Routing ──▶ Dispositivos
-eqxctl (CLI)        ──IPC──▶
+eqxctl (CLI)        ──IPC──▶        │
+                                    └─memória compartilhada─▶ EqualizerXPluginHost (1 por plugin)
 ```
 
 | Diretório | Conteúdo |
 |---|---|
 | `common/` | Versão, nomes do produto e logger |
 | `ipc/` | Servidor/cliente local (named pipe no Windows, Unix socket no macOS/Linux) |
-| `core/` | Base DSP (biquads, parâmetros, `Processor`) e Audio Engine (rotas, cadeia por dispositivo, medidores, ring buffer) |
-| `effects/` | EQ de 16 bandas, Bass Boost, Intensificador de Graves e de Agudos, Loudness, Surround, Crossover ([detalhes](documentation/effects.md)) |
+| `core/` | DSP base (biquads, resampler ASRC, mapeamento de canais, espectro), Audio Engine (rotas, cadeia por dispositivo, sincronia, persistência, presets) e Media Engine (decodificador e Tesseract Player) |
+| `effects/` | EQ de 16 bandas, Bass Boost, Intensificadores, Loudness, Surround, Espacial (HRTF/binaural), Compressor, Limitador, Crossover, volumes e atraso de sincronia ([detalhes](documentation/effects.md)) |
+| `plugins/` | Slots de plugin do serviço e protocolo com o host |
 | `backends/` | WASAPI (Windows) e backend nulo para testes |
+| `drivers/` | Driver de dispositivo virtual "EqualizerX" (Windows, WDK) |
 | `apps/service/` | `EqualizerXService`, processo em segundo plano |
-| `apps/desktop/` | `EqualizerX`, interface Qt 6 / QML: telas, bandeja, janela flutuante e animação de abertura |
+| `apps/plugin_host/` | `EqualizerXPluginHost`, um processo por plugin VST3 (com o editor do plugin) |
+| `apps/desktop/` | `EqualizerX`, interface Qt 6 / QML |
 | `apps/cli/` | `eqxctl`, cliente de linha de comando |
-| `tests/` | Testes GoogleTest (unitários e integração) |
-| `documentation/` | Arquitetura e protocolo IPC |
-
-Os demais diretórios previstos na especificação (`routing/`, `devices/`,
-`drivers/`, `effects/`, `plugins/`, `media/`, `database/`, `packaging/`) serão criados nas fases
-em que forem implementados.
+| `webos/` | App para TVs LG webOS (HTML/JS, WebAudio) |
+| `android/` | App Android (Kotlin/Compose + Media3), mesmo DSP compilado com o NDK |
+| `apps/bench/` | `eqx_bench`, medição de desempenho e teste prolongado |
+| `tests/` | Testes GoogleTest (unitários e integração), incluindo plugins VST3 de teste |
+| `packaging/` | Instalador do Windows (Inno Setup), pacotes Linux e macOS |
+| `documentation/` | Protocolo IPC, efeitos, desempenho e plano mobile/TV |
 
 ## Requisitos
 
-- CMake 3.24+ e Ninja
+- CMake 3.25+ e Ninja
 - Compilador C++20: MSVC 2022, GCC 13+ ou Clang/Xcode 16+
-- Qt 6.5+ (Quick, QuickControls2, Network). Só é necessário para a interface; sem Qt, o serviço,
-  o `eqxctl` e os testes são compilados normalmente
-- GoogleTest: baixado automaticamente pelo CMake se não estiver instalado
+- Qt 6.5+ (Quick, QuickControls2, Network, Widgets). Só é necessário para a interface
+- Baixados automaticamente pelo CMake: GoogleTest, nlohmann/json e, no Windows, o VST 3 SDK
+  3.8 (licença MIT) para o host de plugins (`-DEQX_BUILD_PLUGIN_HOST=OFF` desliga)
 
 ## Compilando
 
 Windows (no *x64 Native Tools Command Prompt for VS 2022*):
 
 ```bat
-set CMAKE_PREFIX_PATH=C:\Qt\6.8.3\msvc2022_64
-cmake --preset windows-debug
+cmake --preset windows-debug -DCMAKE_PREFIX_PATH=F:/Qt/6.8.3/msvc2022_64
 cmake --build --preset windows-debug
 ctest --preset windows-debug
 ```
 
-Linux / macOS: use os presets `linux-debug` / `macos-debug`.
-
-Os executáveis ficam em `build/<preset>/bin/`.
+Linux / macOS: use os presets `linux-debug` / `macos-debug`. Os executáveis ficam em
+`build/<preset>/bin/`.
 
 ## Instaladores
 
@@ -66,77 +70,57 @@ Os executáveis ficam em `build/<preset>/bin/`.
 | Windows 10/11 x64 | `EqualizerX-<versão>-windows-x64-setup.exe` (Inno Setup) | `packaging\windows\build-installer.ps1 -QtDir F:\Qt\6.8.3\msvc2022_64` → `dist\` |
 | Linux x86_64 | AppImage, `.deb` e `.tar.gz` | GitHub Actions → *Release packages* |
 | macOS 13.3+ | `.dmg` | GitHub Actions → *Release packages* |
-| Android, Android TV, Fire TV, webOS | Controle remoto e Tesseract Player | Planejado: [documentation/mobile-tv-plan.md](documentation/mobile-tv-plan.md) |
+| Android 8+, Android TV, Fire TV | `EqualizerX-<versão>-android.apk`: Tesseract Player com o EQ e os efeitos (C++ via NDK) + controle remoto do PC | `packaging\android\build-apk.ps1 -Sdk F:\Android\Sdk` → `dist\` |
+| TVs LG webOS | `EqualizerX-<versão>-webos.ipk`: controle remoto do PC + "Ouvir na TV" (fila do Tesseract Player do PC com EQ de 16 bandas na TV) | `packaging\webos\build-ipk.ps1 -AresDir F:\Tools\webos-cli\node_modules\.bin` → `dist\` |
 
-O instalador do Windows:
-
-- instala para o usuário atual (sem administrador) ou para todos os usuários;
-- cria atalhos e, opcionalmente, inicia o EqualizerX com o Windows na bandeja;
-- leva o runtime do Qt e do MSVC junto, sem dependências externas;
-- na desinstalação, encerra o serviço e remove tudo.
-
-Ainda não é assinado digitalmente, então o Windows SmartScreen pode alertar. A assinatura exige um
-certificado de código.
-
-> No Linux e no macOS, os pacotes instalam a interface, mas o áudio real depende dos backends
-> PipeWire e Core Audio (Fase 03). Até lá, eles usam o backend nulo.
+O instalador do Windows instala para o usuário atual (sem administrador) ou para todos, cria
+atalhos, inicia opcionalmente com o Windows na bandeja, leva os runtimes do Qt e do MSVC e, na
+desinstalação, encerra o serviço e os hosts de plugin. Ainda não é assinado digitalmente (exige um
+certificado de código), então o SmartScreen pode alertar. O driver virtual é instalado à parte
+(`drivers/windows/install-driver.ps1`), como pede a especificação (§19).
 
 ## Usando
 
 ### Interface
-Abra `build\windows-debug\bin\EqualizerX.exe`. Ela inicia o serviço de áudio sozinha se for
-preciso e mostra uma animação de abertura com o tesseract. As telas são:
+Abra `EqualizerX.exe`. Ela inicia o serviço sozinha se for preciso. As telas:
 
 - **Painel:** estado do serviço, rota ativa e medidores de cada saída.
-- **Dispositivos:** entradas e saídas, com a opção de escolher qual equalizar.
-- **Roteamento:** escolhe uma fonte (loopback, microfone ou tom de teste) e várias saídas.
-- **Equalizador:** curva de resposta, 16 bandas, presets e ajuste paramétrico por banda.
-- **Efeitos:** Bass Boost, intensificadores de graves e agudos, Loudness, Surround e volume.
-- **Diagnóstico:** console com os mesmos comandos do `eqxctl`.
+- **Dispositivos:** entradas e saídas; escolha qual equalizar.
+- **Roteamento:** fonte (sistema, um programa ou janela, loopback, microfone, Tesseract Player ou
+  tom de teste) e várias saídas; sincronia por saída com animação e calibração pelo microfone.
+- **Mixer:** volume master, por saída e por canal.
+- **Equalizador:** curva de resposta, 16 bandas, ajuste paramétrico.
+- **Efeitos:** graves, agudos, loudness, surround, compressor, limitador e volume da saída.
+- **Espacial:** cena vista de cima (arraste o som), binaural para fones, distância e sala.
+- **Plugins:** dois slots VST3 por dispositivo, com o editor de cada plugin.
+- **Visualizador:** espectro em 1/3 de oitava e forma de onda do que cada saída está tocando.
+- **Presets:** salvar, aplicar, exportar e importar perfis de som (`.eqxpreset`).
+- **Tesseract Player:** fila de músicas e vídeos (o áudio passa pelo EQ e por todas as saídas).
+- **Diagnóstico** e **Configurações**.
 
-Fechar a janela deixa o EqualizerX na **bandeja do sistema**, e o áudio continua tocando. Pelo
-menu da bandeja dá para abrir a **janela flutuante** (volume, mudo, graves e surround) ou sair.
-
-Para compilar a interface, informe o Qt na configuração:
-
-```bat
-cmake --preset windows-debug -DCMAKE_PREFIX_PATH=F:/Qt/6.8.3/msvc2022_64
-```
+Fechar a janela deixa o EqualizerX na **bandeja**, e o áudio (inclusive o player) continua. Pelo
+menu da bandeja dá para abrir a **janela flutuante** ou sair.
 
 ### Linha de comando
-Os executáveis ficam em `build\windows-debug\bin`. Para chamar o `eqxctl` de qualquer pasta no
-PowerShell, coloque essa pasta no PATH da sessão:
-
-```powershell
-$env:Path = "F:\codigos\EqualizerX\build\windows-debug\bin;$env:Path"
-```
-
-O `eqxctl` inicia o `EqualizerXService` em segundo plano se ele ainda não estiver rodando. O log
-fica em `%LOCALAPPDATA%\Tesseract Studio\EqualizerX\logs\service.log`.
+O `eqxctl` inicia o `EqualizerXService` se ele não estiver rodando. O log fica em
+`%LOCALAPPDATA%\Tesseract Studio\EqualizerX\logs\service.log` e as configurações em
+`%LOCALAPPDATA%\Tesseract Studio\EqualizerX\settings.json`.
 
 ```bat
 eqxctl devices
-eqxctl route start loopback:0 1,2,4
+eqxctl route start system 1,2,4
 eqxctl set 1 eq.band3.gain 6
-eqxctl set Realtek bass_boost.enabled 1
+eqxctl preset apply 1 Fones 3D
+eqxctl plugins
+eqxctl player add "C:\Users\voce\Music"
+eqxctl player play
 eqxctl route status
-eqxctl shutdown
 ```
 
-O comando `route start loopback:0 1,2,4` toca o que sai do dispositivo 0 nas saídas 1, 2 e 4 ao
-mesmo tempo, cada uma com o próprio EQ e os próprios efeitos. Use `eqxctl params` para ver todos
-os parâmetros e `--null-audio` no serviço para testar sem áudio real. O protocolo completo está em
-[documentation/ipc-protocol.md](documentation/ipc-protocol.md).
-
-Se um dispositivo da rota for desconectado (fone Bluetooth, caixa USB, monitor HDMI), só ele para.
-As outras saídas continuam tocando e, quando ele volta, é reaberto automaticamente com o mesmo EQ
-e os mesmos efeitos. O `route status` mostra quem está `desconectado`.
-
-> Até existir o driver de dispositivo virtual (Fase 03), use `loopback:` de uma saída que você não
-> esteja ouvindo, como uma saída sem caixas conectadas ou um cabo virtual, como fonte para as
-> outras saídas.
-
-A interface `EqualizerX` se conecta automaticamente ao serviço e oferece o botão para iniciá-lo.
+Cada saída converte taxa, canais e clock automaticamente e tem o próprio EQ e efeitos. Se uma saída
+for desconectada, só ela para; ao voltar, é reaberta com as mesmas configurações. O protocolo
+completo está em [documentation/ipc-protocol.md](documentation/ipc-protocol.md) e o desempenho
+medido em [documentation/performance.md](documentation/performance.md).
 
 ## Convenções
 
@@ -144,3 +128,7 @@ A interface `EqualizerX` se conecta automaticamente ao serviço e oferece o bot�
 - Identificadores e comentários de código em inglês; textos de interface e logs em português
 - A thread de áudio nunca aloca memória, nunca bloqueia e nunca chama o logger (especificação, §4.2)
 - Cada módulo é uma biblioteca CMake com alias `eqx::<modulo>` e testes em `tests/`
+
+## Autoria
+
+Desenvolvido por [Tesseract Studio / Emerson de Souza Gonçalves](https://portifolio-henna-omega.vercel.app/).

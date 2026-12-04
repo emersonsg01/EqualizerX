@@ -1,5 +1,20 @@
 # EqualizerX em Android, Android TV, Fire TV e webOS (LG)
 
+> **Status:** o app Android (celular, tablet, Android TV e Fire TV) existe em `android/`: Tesseract
+> Player com Media3 e o DSP C++ via NDK, e controle remoto do PC pela API de rede do serviço (R1).
+> Em vez da interface web + WebView prevista abaixo, a interface foi feita em Kotlin/Compose.
+> O app webOS existe em `webos/` (`.ipk` gerado com o `ares-package`): controle remoto do PC pela
+> API HTTP do serviço e "Ouvir na TV", que toca a fila do Tesseract Player do PC por streaming com
+> um EQ de 16 bandas em WebAudio (BiquadFilter nas mesmas frequências do desktop), Bass Boost,
+> compressor noturno e estéreo amplo. O DSP em WebAssembly continua como evolução.
+
+### Instalar numa TV LG (modo desenvolvedor)
+1. Na TV, instale o app **Developer Mode** (LG Content Store), entre com uma conta LG Developer e
+   ative o modo desenvolvedor (a TV reinicia; a sessão vale 50 h e pode ser renovada no app).
+2. No PC: `ares-setup-device` → adicione a TV com o IP e a *passphrase* mostrados no app.
+3. `ares-install -d <tv> dist\EqualizerX-0.1.0-webos.ipk` e `ares-launch -d <tv> studio.tesseract.equalizerx`.
+Para publicar na LG Content Store é preciso uma conta no LG Seller Lounge.
+
 ## Por que não é o mesmo app do PC
 O EqualizerX de desktop é um **motor de áudio do sistema**: ele captura o que outros apps tocam,
 processa e envia para várias saídas. Nas plataformas abaixo isso não é permitido a apps comuns:

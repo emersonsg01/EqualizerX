@@ -22,10 +22,30 @@ ScrollView {
     function sourceLabel(src) {
         if (!src) return "—"
         if (src.startsWith("tone:")) return qsTr("Tom de teste ") + src.substring(5) + " Hz"
+        if (src === "system") return qsTr("Todo o som do sistema")
+        if (src.startsWith("app:")) return qsTr("Programa: ") + (page.route.sourceName || src.substring(4))
+        if (src.startsWith("click:")) return qsTr("Cliques de sincronia")
         var kind = src.startsWith("loopback:") ? qsTr("Loopback de ") : qsTr("Entrada ")
         var ref = src.substring(src.indexOf(":") + 1)
         var dev = page.service.devices.find(d => d.id === ref || String(d.index) === ref)
         return kind + (dev ? dev.name : ref)
+    }
+    function layoutName(ch) {
+        return ch === 1 ? "mono" : ch === 2 ? qsTr("estéreo") : ch === 6 ? "5.1" : ch === 8 ? "7.1" : ch + qsTr(" canais")
+    }
+    function khz(rate) { return (rate / 1000).toFixed(rate % 1000 === 0 ? 0 : 1) + " kHz" }
+    // "44.1 kHz estéreo · convertido de 48 kHz · deriva -12 ppm · buffer 26 ms"
+    function formatLine(o) {
+        var parts = [khz(o.sampleRate) + " " + layoutName(o.channels)]
+        if (o.sourceRate > 0 && (o.sourceRate !== o.sampleRate || o.sourceChannels !== o.channels))
+            parts.push(qsTr("convertido de ") + khz(o.sourceRate)
+                       + (o.sourceChannels !== o.channels ? " " + layoutName(o.sourceChannels) : ""))
+        if (o.sourceRate > 0 && Math.abs(o.driftPpm) >= 5)
+            parts.push(qsTr("deriva ") + (o.driftPpm > 0 ? "+" : "") + o.driftPpm.toFixed(0) + " ppm")
+        if (o.latencyMs > 0)
+            parts.push(qsTr("latência ~") + o.latencyMs.toFixed(0) + " ms"
+                       + (o.syncDelayMs > 0 ? qsTr(" (sincronia +") + o.syncDelayMs.toFixed(0) + " ms)" : ""))
+        return parts.join("  ·  ")
     }
     function formatUptime(s) {
         var h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60)
@@ -172,8 +192,7 @@ ScrollView {
                     Layout.preferredWidth: 1
                     title: modelData.name
                     subtitle: modelData.running
-                              ? (modelData.sampleRate / 1000).toFixed(1) + " kHz · " + modelData.channels + qsTr(" canais")
-                                + (modelData.bufferMs > 0 ? " · buffer " + modelData.bufferMs.toFixed(0) + " ms" : "")
+                              ? page.formatLine(modelData)
                               : qsTr("Desconectado — volta sozinho quando o dispositivo retornar")
                     highlighted: modelData.running && page.maxPeak(modelData.peakDb) > -60
 

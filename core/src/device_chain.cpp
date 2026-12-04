@@ -1,4 +1,4 @@
-#include "eqx/audio/device_chain.hpp"
+﻿#include "eqx/audio/device_chain.hpp"
 
 #include <format>
 
@@ -22,25 +22,62 @@ std::optional<SplitPath> splitPath(std::string_view path) {
 } // namespace
 
 DeviceChain::DeviceChain()
-    : order_{&equalizer, &bassBoost, &bassEnhancer, &trebleEnhancer, &loudness, &surround, &output} {
+    : order_{&equalizer, &bassBoost, &bassEnhancer, &trebleEnhancer, &loudness, &surround, &spatial, &plugin1, &plugin2, &compressor,
+             &output, &channels, &limiter, &sync} {
     for (dsp::Processor* p : {static_cast<dsp::Processor*>(&bassBoost),
                               static_cast<dsp::Processor*>(&bassEnhancer),
                               static_cast<dsp::Processor*>(&trebleEnhancer),
                               static_cast<dsp::Processor*>(&loudness),
-                              static_cast<dsp::Processor*>(&surround)})
+                              static_cast<dsp::Processor*>(&surround),
+                              static_cast<dsp::Processor*>(&spatial),
+                              static_cast<dsp::Processor*>(&compressor),
+                              static_cast<dsp::Processor*>(&limiter)})
         p->setBypassed(true);
+    master_.reset(48000.0, 0.03, 1.0f); // unity until the engine says otherwise
 }
 
 void DeviceChain::prepare(const dsp::ProcessSpec& spec) {
     for (dsp::Processor* p : order_)
         p->prepare(spec);
     meter_.prepare(spec.sampleRate, spec.numChannels);
+    spectrum_.prepare(spec.sampleRate);
+    master_.reset(spec.sampleRate, 0.03, master_.target());
 }
 
-void DeviceChain::process(dsp::AudioBlock block) noexcept {
+void DeviceChain::process(dsp::AudioBlock block, float masterGain) noexcept {
     for (dsp::Processor* p : order_)
         p->process(block);
+
+    // Engine-wide master volume, after everything else (like the system volume).
+    master_.setTarget(masterGain);
+    const int n = block.numSamples();
+    if (master_.isSmoothing()) {
+        for (int i = 0; i < n; ++i) {
+            const float g = master_.next();
+            for (int c = 0; c < block.numChannels(); ++c)
+                block.channel(c)[i] *= g;
+        }
+    } else if (master_.current() != 1.0f) {
+        const float g = master_.current();
+        for (int c = 0; c < block.numChannels(); ++c) {
+            float* data = block.channel(c);
+            for (int i = 0; i < n; ++i)
+                data[i] *= g;
+        }
+    }
     meter_.process(block);
+    spectrum_.push(block);
+}
+
+plugins::PluginSlot* DeviceChain::pluginSlot(std::string_view id) noexcept {
+    for (auto* slot : pluginSlots())
+        if (slot->id() == id)
+            return slot;
+    return nullptr;
+}
+
+bool DeviceChain::isSoundParameter(std::string_view path) noexcept {
+    return !path.starts_with("output.") && !path.starts_with("channels.") && !path.starts_with("sync.");
 }
 
 dsp::Processor* DeviceChain::findProcessor(std::string_view id) noexcept {

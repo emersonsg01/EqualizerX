@@ -178,17 +178,23 @@ void Equalizer::processBlock(dsp::AudioBlock& block) noexcept {
         const float g1 = preampGain_.skip(len);
 
         for (int ch = 0; ch < channels; ++ch) {
-            auto& channelFilters = filters_[static_cast<std::size_t>(ch)];
             float* data = block.channel(ch) + start;
-            for (int i = 0; i < len; ++i) {
-                const float gain = g0 + (g1 - g0) * static_cast<float>(i + 1) / static_cast<float>(len);
-                float x = data[i] * gain;
-                for (int b = 0; b < kBands; ++b) {
-                    if (!state_[static_cast<std::size_t>(b)].identity)
-                        x = channelFilters[static_cast<std::size_t>(b)].process(x);
-                }
-                data[i] = x;
-            }
+            if (g0 != 1.0f || g1 != 1.0f)
+                for (int i = 0; i < len; ++i)
+                    data[i] *= g0 + (g1 - g0) * static_cast<float>(i + 1) / static_cast<float>(len);
+        }
+        // Band by band over the chunk (cascade order unchanged); channel pairs together.
+        for (int b = 0; b < kBands; ++b) {
+            if (state_[static_cast<std::size_t>(b)].identity)
+                continue;
+            const auto band = static_cast<std::size_t>(b);
+            int ch = 0;
+            for (; ch + 1 < channels; ch += 2)
+                dsp::Biquad::processStereo(filters_[static_cast<std::size_t>(ch)][band],
+                                           filters_[static_cast<std::size_t>(ch + 1)][band],
+                                           block.channel(ch) + start, block.channel(ch + 1) + start, len);
+            if (ch < channels)
+                filters_[static_cast<std::size_t>(ch)][band].processBlock(block.channel(ch) + start, len);
         }
     }
 }

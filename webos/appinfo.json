@@ -1,0 +1,15 @@
+{
+    "id": "studio.tesseract.equalizerx",
+    "version": "0.1.0",
+    "vendor": "Tesseract Studio",
+    "type": "web",
+    "main": "index.html",
+    "title": "EqualizerX",
+    "icon": "icon.png",
+    "largeIcon": "largeIcon.png",
+    "bgColor": "#06090f",
+    "iconColor": "#06090f",
+    "resolution": "1920x1080",
+    "disableBackHistoryAPI": true,
+    "requiredACG": []
+}

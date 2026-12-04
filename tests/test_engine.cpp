@@ -201,7 +201,7 @@ bool waitForFrames(audio::AudioEngine& engine, std::uint64_t frames) {
 TEST(AudioEngine, ListsBackendDevices) {
     audio::AudioEngine engine(backends::createNullBackend());
     EXPECT_EQ(engine.backendName(), "null");
-    EXPECT_EQ(engine.devices().size(), 4u);
+    EXPECT_EQ(engine.devices().size(), 6u);
 }
 
 TEST(AudioEngine, PlaysToneOnSeveralOutputsWithIndependentProcessing) {
@@ -262,14 +262,79 @@ TEST(AudioEngine, RejectsFeedbackLoop) {
     EXPECT_FALSE(engine.routeStatus().active);
 }
 
-TEST(AudioEngine, RejectsSampleRateMismatchForDeviceSources) {
+TEST(AudioEngine, FeedsDevicesWithDifferentRatesAndLayoutsAtOnce) {
     audio::AudioEngine engine(backends::createNullBackend());
     std::string error;
-    EXPECT_FALSE(engine.startRoute("capture:default", {"null:render:2"}, error));
-    EXPECT_NE(error.find("taxas diferentes"), std::string::npos) << error;
+    // 48 kHz stereo source -> 48 kHz stereo, 44.1 kHz stereo and 96 kHz 5.1 simultaneously.
+    ASSERT_TRUE(engine.startRoute("capture:default", {"null:render:0", "null:render:2", "null:render:3"},
+                                  error))
+        << error;
+    ASSERT_TRUE(waitForFrames(engine, 88200)); // >= 1 s on the slowest device
 
-    // A generated tone adapts to each output's rate.
-    EXPECT_TRUE(engine.startRoute("tone:440", {"null:render:2"}, error)) << error;
+    const auto status = engine.routeStatus();
+    ASSERT_EQ(status.outputs.size(), 3u);
+    for (const auto& o : status.outputs) {
+        EXPECT_DOUBLE_EQ(o.sourceRate, 48000.0) << o.deviceName;
+        EXPECT_NEAR(o.peakDb[0], -6.0f, 0.5f) << o.deviceName; // front left carries the -6 dBFS sine
+        EXPECT_LE(o.underruns, 8u) << o.deviceName;
+        EXPECT_EQ(o.overruns, 0u) << o.deviceName;
+    }
+    EXPECT_DOUBLE_EQ(status.outputs[1].sampleRate, 44100.0);
+    EXPECT_DOUBLE_EQ(status.outputs[2].sampleRate, 96000.0);
+    ASSERT_EQ(status.outputs[2].peakDb.size(), 6u);
+    EXPECT_LT(status.outputs[2].peakDb[3], -100.0f); // LFE stays silent in the stereo upmix
+    EXPECT_GT(status.outputs[2].peakDb[4], -20.0f);  // back left gets ambience
+}
+
+TEST(AudioEngine, ClickSourceAndSyncDelayForAligningOutputs) {
+    audio::AudioEngine engine(backends::createNullBackend());
+    std::string error;
+    ASSERT_TRUE(engine.setParameter("1", "sync.delay", 120.0f, error)) << error;
+    EXPECT_FALSE(engine.startRoute("click:5", {"0"}, error)); // out of range
+    ASSERT_TRUE(engine.startRoute("click:120", {"0", "1"}, error)) << error;
+    ASSERT_TRUE(waitForFrames(engine, 48000));
+
+    const auto status = engine.routeStatus();
+    ASSERT_EQ(status.outputs.size(), 2u);
+    // Clicks peak at -6 dBFS; the meter falls 20 dB/s between beats.
+    EXPECT_GT(status.outputs[0].peakDb[0], -25.0f);
+    EXPECT_DOUBLE_EQ(status.outputs[1].syncDelayMs, 120.0);
+    // The delayed output reports 120 ms more latency than the other one.
+    EXPECT_NEAR(status.outputs[1].latencyMs - status.outputs[0].latencyMs, 120.0, 0.5);
+}
+
+namespace {
+template <class Predicate>
+bool waitUntil(Predicate predicate, std::chrono::milliseconds timeout); // defined below
+} // namespace
+
+TEST(AudioEngine, CorrectsClockDriftWithoutDropouts) {
+    audio::AudioEngine engine(backends::createNullBackend());
+    std::string error;
+    // This device consumes 0.1 % faster than the source produces: without drift
+    // correction it would run dry about twice per second. The converter must settle
+    // at about -1000 ppm (read the source 0.1 % slower).
+    ASSERT_TRUE(engine.startRoute("capture:default", {"null:render:4"}, error)) << error;
+    // The loop settles in ~10 s by design (allow more under parallel test load):
+    // require 2 s in a row inside the expected band, not just a pass through it.
+    int inBand = 0;
+    ASSERT_TRUE(waitUntil(
+        [&] {
+            const double ppm = engine.routeStatus().outputs[0].driftPpm;
+            inBand = (ppm < -700.0 && ppm > -1400.0) ? inBand + 1 : 0;
+            return inBand >= 100; // 100 polls x 20 ms
+        },
+        30s))
+        << "drift correction did not settle, now " << engine.routeStatus().outputs[0].driftPpm << " ppm";
+
+    const auto settled = engine.routeStatus().outputs[0];
+    std::this_thread::sleep_for(3s);
+    const auto later = engine.routeStatus().outputs[0];
+
+    EXPECT_LT(later.driftPpm, -600.0) << "drift correction did not engage";
+    EXPECT_GT(later.driftPpm, -1600.0) << "drift correction overshoots";
+    EXPECT_LE(later.underruns - settled.underruns, 1u) << "still dropping after settling";
+    EXPECT_NEAR(later.peakDb[0], -6.0f, 0.5f);
 }
 
 namespace {
@@ -355,4 +420,73 @@ TEST(AudioEngine, RejectsInvalidRequests) {
     EXPECT_FALSE(engine.startRoute("tone:440", {"3"}, error)); // index 3 is a capture device
     EXPECT_FALSE(engine.startRoute("tone:440", {"Null"}, error)); // ambiguous name
     EXPECT_FALSE(engine.routeStatus().active);
+}
+
+// ---------------------------------------------------------------- Mixer
+
+TEST(Mixer, ChannelGainsAreIndependentPerChannel) {
+    audio::DeviceChain chain;
+    std::string error;
+    ASSERT_TRUE(chain.setParameter("channels.ch2.gain", -20.0f, error)) << error;
+    chain.prepare(testSpec());
+    auto buffer = makeSine(1000.0, 0.5f);
+    chain.process(buffer.block());
+    EXPECT_NEAR(chain.meter().peakDb(0), -6.0f, 0.2f);  // left untouched
+    EXPECT_NEAR(chain.meter().peakDb(1), -26.0f, 0.2f); // right -20 dB
+
+    ASSERT_TRUE(chain.setParameter("channels.ch1.mute", 1.0f, error)) << error;
+    auto again = makeSine(1000.0, 0.5f);
+    chain.process(again.block());
+    const auto t = tail(again, 0);
+    EXPECT_LT(rms(t.data, t.n), 1e-6);
+}
+
+TEST(Mixer, MasterVolumeAppliesToEveryOutput) {
+    audio::AudioEngine engine(backends::createNullBackend());
+    std::string error;
+    ASSERT_TRUE(engine.setParameter("master", "gain", -10.0f, error)) << error;
+    ASSERT_TRUE(engine.setParameter("1", "output.gain", -6.0f, error)) << error;
+    ASSERT_TRUE(engine.startRoute("tone:1000", {"0", "1"}, error)) << error;
+    ASSERT_TRUE(waitForFrames(engine, 24000));
+
+    auto status = engine.routeStatus();
+    EXPECT_NEAR(status.masterGainDb, -10.0f, 1e-3f);
+    EXPECT_NEAR(status.outputs[0].peakDb[0], -22.0f, 0.5f); // tone -12, master -10
+    EXPECT_NEAR(status.outputs[1].peakDb[0], -28.0f, 0.5f); // plus its own -6
+    EXPECT_FLOAT_EQ(status.outputs[1].outputGainDb, -6.0f);
+    ASSERT_EQ(status.outputs[0].channelGainDb.size(), 2u);
+
+    ASSERT_TRUE(engine.setParameter("master", "mute", 1.0f, error));
+    EXPECT_FLOAT_EQ(*engine.getParameter("master", "mute", error), 1.0f);
+    std::this_thread::sleep_for(1500ms);
+    EXPECT_LT(engine.routeStatus().outputs[0].peakDb[0], -45.0f);
+    EXPECT_FALSE(engine.setParameter("master", "nope", 1.0f, error));
+}
+
+// ------------------------------------------------------- Program sources
+
+TEST(ProgramSources, SystemAndApplicationCapture) {
+    audio::AudioEngine engine(backends::createNullBackend());
+    std::string error;
+
+    const auto apps = engine.applications();
+    ASSERT_EQ(apps.size(), 2u);
+    EXPECT_EQ(apps[0].processName, "NullPlayer.exe");
+
+    // All system audio
+    ASSERT_TRUE(engine.startRoute("system", {"0"}, error)) << error;
+    ASSERT_TRUE(waitForFrames(engine, 48000));
+    auto status = engine.routeStatus();
+    EXPECT_EQ(status.sourceName, "Sistema (todos os programas)");
+    EXPECT_NEAR(status.outputs[0].peakDb[0], -6.0f, 0.5f);
+
+    // One program, by executable name (case-insensitive) and by window title
+    ASSERT_TRUE(engine.startRoute("app:nullplayer.exe", {"0"}, error)) << error;
+    EXPECT_EQ(engine.routeStatus().sourceName, "NullPlayer.exe - Null Player - Musica");
+    ASSERT_TRUE(engine.startRoute("app:Editor", {"0"}, error)) << error;
+    ASSERT_TRUE(waitForFrames(engine, 24000));
+    EXPECT_LT(engine.routeStatus().outputs[0].peakDb[0], -100.0f); // the editor is silent
+
+    EXPECT_FALSE(engine.startRoute("app:naoexiste.exe", {"0"}, error));
+    EXPECT_NE(error.find("nao encontrado"), std::string::npos) << error;
 }

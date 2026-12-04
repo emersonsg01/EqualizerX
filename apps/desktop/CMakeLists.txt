@@ -23,13 +23,19 @@ qt_add_qml_module(EqualizerX
         qml/components/ParamSlider.qml
         qml/components/Sidebar.qml
         qml/components/SplashOverlay.qml
+        qml/components/SyncPulse.qml
         qml/components/TesseractView.qml
         qml/components/EqCurve.qml
         qml/pages/DashboardPage.qml
         qml/pages/DevicesPage.qml
         qml/pages/RoutingPage.qml
+        qml/pages/MixerPage.qml
         qml/pages/EqualizerPage.qml
         qml/pages/EffectsPage.qml
+        qml/pages/SpatialPage.qml
+        qml/pages/PluginsPage.qml
+        qml/pages/VisualizerPage.qml
+        qml/pages/PresetsPage.qml
         qml/pages/PlayerPage.qml
         qml/pages/DiagnosticsPage.qml
         qml/pages/SettingsPage.qml

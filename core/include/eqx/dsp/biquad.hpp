@@ -50,6 +50,46 @@ public:
         return static_cast<float>(out);
     }
 
+    // Whole block in place: coefficients and state stay in registers; the
+    // denormal guard runs once per block instead of every sample.
+    void processBlock(float* data, int n) noexcept {
+        const double b0 = c_.b0, b1 = c_.b1, b2 = c_.b2, a1 = c_.a1, a2 = c_.a2;
+        double z1 = z1_, z2 = z2_;
+        for (int i = 0; i < n; ++i) {
+            const double in = data[i];
+            const double out = b0 * in + z1;
+            z1 = b1 * in - a1 * out + z2;
+            z2 = b2 * in - a2 * out;
+            data[i] = static_cast<float>(out);
+        }
+        z1_ = std::abs(z1) < 1.0e-30 ? 0.0 : z1;
+        z2_ = std::abs(z2) < 1.0e-30 ? 0.0 : z2;
+    }
+
+    // Two filters with the same coefficients (left/right) in one pass: the two
+    // independent recursions overlap in the CPU pipeline.
+    static void processStereo(Biquad& left, Biquad& right, float* l, float* r, int n) noexcept {
+        const auto& c = left.c_;
+        const double b0 = c.b0, b1 = c.b1, b2 = c.b2, a1 = c.a1, a2 = c.a2;
+        double lz1 = left.z1_, lz2 = left.z2_, rz1 = right.z1_, rz2 = right.z2_;
+        for (int i = 0; i < n; ++i) {
+            const double li = l[i], ri = r[i];
+            const double lo = b0 * li + lz1;
+            const double ro = b0 * ri + rz1;
+            lz1 = b1 * li - a1 * lo + lz2;
+            rz1 = b1 * ri - a1 * ro + rz2;
+            lz2 = b2 * li - a2 * lo;
+            rz2 = b2 * ri - a2 * ro;
+            l[i] = static_cast<float>(lo);
+            r[i] = static_cast<float>(ro);
+        }
+        auto flush = [](double v) { return std::abs(v) < 1.0e-30 ? 0.0 : v; };
+        left.z1_ = flush(lz1);
+        left.z2_ = flush(lz2);
+        right.z1_ = flush(rz1);
+        right.z2_ = flush(rz2);
+    }
+
 private:
     BiquadCoefficients c_;
     double z1_ = 0.0;

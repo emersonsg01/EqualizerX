@@ -1,0 +1,22 @@
+/*++
+
+EqualizerX virtual audio device - Tesseract Studio.
+Based on Microsoft's SimpleAudioSample (Copyright (c) Microsoft Corporation, MS-PL).
+
+--*/
+
+#include <windows.h>
+
+#include <ntverp.h>
+
+#define VER_FILETYPE                VFT_DRV
+#define VER_FILESUBTYPE             VFT2_DRV_SOUND
+#define VER_FILEDESCRIPTION_STR     "EqualizerX Virtual Audio Device"
+#define VER_INTERNALNAME_STR        "EqualizerXAudio.sys"
+#define VER_ORIGINALFILENAME_STR    "EqualizerXAudio.sys"
+
+#define VER_LEGALCOPYRIGHT_YEARS    "2026"
+#define VER_LEGALCOPYRIGHT_STR      "Copyright (C) Tesseract Studio " VER_LEGALCOPYRIGHT_YEARS \
+                                    " / portions (C) Microsoft Corp. (MS-PL)"
+
+#include "common.ver"

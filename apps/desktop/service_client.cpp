@@ -1,5 +1,14 @@
 #include "service_client.hpp"
 
+#include <QFile>
+
+#ifdef Q_OS_WIN
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#endif
+
 #include "eqx/ipc/endpoint.hpp"
 
 #include <QCoreApplication>
@@ -9,6 +18,8 @@
 #include <QJsonObject>
 #include <QProcess>
 #include <QStandardPaths>
+
+#include <chrono>
 
 namespace {
 
@@ -53,6 +64,16 @@ ServiceClient::ServiceClient(QObject* parent) : QObject(parent) {
     tick();
 }
 
+ServiceClient::~ServiceClient() {
+    // Members are destroyed in reverse order: the socket outlives pending_ and
+    // buffer_, and its destructor emits disconnected(). Cut the connections first
+    // so onDisconnected() never runs on half-destroyed members.
+    statusTimer_.stop();
+    meterTimer_.stop();
+    socket_.disconnect(this);
+    socket_.abort();
+}
+
 QString ServiceClient::paramKey(const QString& path) {
     QString key = path;
     return key.replace(QLatin1Char('.'), QLatin1Char('_'));
@@ -95,6 +116,7 @@ void ServiceClient::onConnected() {
         emit serviceVersionChanged();
     });
     refreshDevices();
+    refreshApps();
     tick();
 }
 
@@ -115,6 +137,15 @@ void ServiceClient::refreshDevices() {
         const auto doc = QJsonDocument::fromJson(jsonPayload(r));
         devices_ = doc.object().value(QStringLiteral("devices")).toArray().toVariantList();
         emit devicesChanged();
+    });
+}
+
+void ServiceClient::refreshApps() {
+    send("APPS JSON", [this](const QString& r) {
+        if (!isOk(r))
+            return setLastError(r);
+        apps_ = QJsonDocument::fromJson(jsonPayload(r)).object().value(QStringLiteral("apps")).toArray().toVariantList();
+        emit appsChanged();
     });
 }
 
@@ -188,6 +219,37 @@ void ServiceClient::command(const QString& line, const QJSValue& callback) {
         if (cb.isCallable())
             cb.call({QJSValue(r)});
     });
+}
+
+double ServiceClient::millisecondsSince(const QString& steadyNs) const {
+    bool ok = false;
+    const qint64 then = steadyNs.toLongLong(&ok);
+    if (!ok || then == 0)
+        return -1.0;
+    const qint64 now = std::chrono::duration_cast<std::chrono::nanoseconds>(
+                           std::chrono::steady_clock::now().time_since_epoch())
+                           .count();
+    return static_cast<double>(now - then) / 1.0e6;
+}
+
+void ServiceClient::allowForeground() const {
+#ifdef Q_OS_WIN
+    AllowSetForegroundWindow(ASFW_ANY);
+#endif
+}
+
+bool ServiceClient::writeBase64File(const QUrl& url, const QString& base64) const {
+    QFile file(url.isLocalFile() ? url.toLocalFile() : url.toString());
+    if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate))
+        return false;
+    return file.write(QByteArray::fromBase64(base64.toLatin1())) >= 0;
+}
+
+QString ServiceClient::readBase64File(const QUrl& url) const {
+    QFile file(url.isLocalFile() ? url.toLocalFile() : url.toString());
+    if (!file.open(QIODevice::ReadOnly))
+        return {};
+    return QString::fromLatin1(file.readAll().toBase64());
 }
 
 void ServiceClient::startService() {

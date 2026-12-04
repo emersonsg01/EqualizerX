@@ -78,6 +78,7 @@ Filename: "{app}\bin\EqualizerX.exe"; Description: "{cm:LaunchProgram,EqualizerX
 ; Stop the audio service and the tray app before files are removed.
 Filename: "{app}\bin\eqxctl.exe"; Parameters: "--no-start shutdown"; Flags: runhidden waituntilterminated; RunOnceId: "StopService"
 Filename: "{sys}\taskkill.exe"; Parameters: "/IM EqualizerX.exe /F"; Flags: runhidden waituntilterminated; RunOnceId: "StopUi"
+Filename: "{sys}\taskkill.exe"; Parameters: "/IM EqualizerXPluginHost.exe /F"; Flags: runhidden waituntilterminated; RunOnceId: "StopPluginHosts"
 
 [Code]
 // Upgrades: ask a running service to stop cleanly before files are replaced.

@@ -1,0 +1,63 @@
+/* EqualizerX for LG webOS - Dark Futuristic (spec 12.2), 1920x1080, readable from the sofa. */
+:root {
+    --bg: #06090f; --panel: #0d131d; --panel-alt: #121a27; --border: #1c2738;
+    --text: #e6edf7; --muted: #7d8ba3; --cyan: #22d3ee; --violet: #8b5cf6; --danger: #f43f5e; --ok: #34d399;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: var(--bg); color: var(--text);
+    font-family: "LG Smart UI", "Segoe UI", Roboto, sans-serif; font-size: 28px; }
+header { display: flex; align-items: center; gap: 24px; padding: 28px 64px; }
+.logo { width: 72px; height: 72px; }
+.brand { display: flex; flex-direction: column; margin-right: 40px; }
+.brand b { font-size: 40px; }
+.brand small { color: var(--violet); letter-spacing: 4px; font-size: 16px; }
+nav { display: flex; gap: 12px; flex: 1; }
+#pcname { margin-left: auto; }
+main { padding: 0 64px; height: 860px; }
+footer { position: absolute; bottom: 20px; left: 64px; font-size: 20px; }
+h2 { margin: 0 0 18px; font-size: 32px; font-weight: 600; }
+.muted { color: var(--muted); }
+.error { color: var(--danger); }
+.mono { font-family: Consolas, monospace; }
+.card { background: var(--panel); border: 2px solid var(--border); border-radius: 22px; padding: 30px 34px; }
+.card.wide { max-width: 1500px; }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
+.span2 { grid-column: span 2; }
+.row { display: flex; gap: 16px; align-items: center; margin: 12px 0; }
+.wrap { flex-wrap: wrap; }
+label { display: flex; flex-direction: column; gap: 8px; margin: 18px 0; color: var(--muted); }
+input { font-size: 34px; padding: 14px 20px; border-radius: 14px; border: 2px solid var(--border);
+    background: var(--panel-alt); color: var(--text); width: 520px; }
+button { font-size: 28px; padding: 14px 30px; border-radius: 40px; border: 2px solid var(--border);
+    background: var(--panel-alt); color: var(--text); cursor: pointer; }
+button.primary { background: var(--cyan); color: var(--bg); border-color: var(--cyan); }
+button.tab { border-radius: 14px; }
+button.tab.active { border-color: var(--cyan); color: var(--cyan); }
+button.toggle.on { border-color: var(--cyan); color: var(--cyan); }
+.focusable:focus, .focused { outline: none; box-shadow: 0 0 0 4px var(--bg), 0 0 0 8px var(--violet); transform: scale(1.04); }
+.track { font-size: 34px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.slider { position: relative; height: 64px; border-radius: 32px; background: var(--panel-alt); margin: 14px 0;
+    border: 2px solid var(--border); }
+.slider .fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 32px;
+    background: linear-gradient(90deg, #1d4ed8, #0e7490); }
+.slider .label { position: absolute; left: 24px; right: 24px; top: 0; bottom: 0; display: flex;
+    align-items: center; justify-content: space-between; font-size: 24px; z-index: 1; color: var(--text);
+    text-shadow: 0 1px 3px rgba(0, 0, 0, .6); }
+
+.list { max-height: 640px; overflow: hidden; }
+.list button { display: flex; width: 100%; justify-content: space-between; border-radius: 14px; margin: 6px 0;
+    text-align: left; background: transparent; }
+.list button.current { color: var(--cyan); border-color: var(--cyan); }
+.progress { height: 10px; background: var(--panel-alt); border-radius: 5px; overflow: hidden; margin: 16px 0 8px; }
+#tvProgress { height: 100%; width: 0; background: var(--cyan); }
+
+.bands { display: flex; gap: 14px; height: 420px; align-items: stretch; margin: 10px 0 24px; }
+.band { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 8px; border-radius: 14px;
+    padding: 10px 0; border: 2px solid transparent; }
+.band .bar { position: relative; flex: 1; width: 22px; background: var(--panel-alt); border-radius: 11px; }
+.band .bar .zero { position: absolute; left: -6px; right: -6px; top: 50%; height: 2px; background: var(--border); }
+.band .bar .knob { position: absolute; left: -9px; width: 40px; height: 22px; border-radius: 11px; background: var(--cyan);
+    transform: translateY(-50%); }
+.band span { font-size: 18px; color: var(--muted); }
+.band b { font-size: 20px; }

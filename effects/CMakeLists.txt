@@ -2,10 +2,18 @@ add_library(eqx_effects STATIC
     include/eqx/effects/bass_boost.hpp
     include/eqx/effects/bass_enhancer.hpp
     include/eqx/effects/crossover.hpp
+    include/eqx/effects/dynamics.hpp
+    src/dynamics.cpp
     include/eqx/effects/equalizer.hpp
     include/eqx/effects/gain_stage.hpp
     include/eqx/effects/loudness.hpp
+    include/eqx/effects/channel_gains.hpp
+    src/channel_gains.cpp
+    include/eqx/effects/spatial.hpp
+    src/spatial.cpp
     include/eqx/effects/surround.hpp
+    include/eqx/effects/sync_delay.hpp
+    src/sync_delay.cpp
     include/eqx/effects/treble_enhancer.hpp
     src/bass_boost.cpp
     src/bass_enhancer.cpp

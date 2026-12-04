@@ -11,7 +11,7 @@ namespace eqx::ipc {
 // A trailing '\r' is stripped so CRLF clients also work.
 class LineBuffer {
 public:
-    static constexpr std::size_t kMaxLineLength = 64 * 1024;
+    static constexpr std::size_t kMaxLineLength = 8 * 1024 * 1024; // plug-in states travel as one line
 
     // Returns false when a line exceeds kMaxLineLength; the buffer is cleared.
     [[nodiscard]] bool append(std::string_view data);
